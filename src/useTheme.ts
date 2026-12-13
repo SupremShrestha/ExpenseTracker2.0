@@ -36,5 +36,5 @@ export function useTheme() {
     const cycle = () =>
         setTheme((t) => (t === 'system' ? 'light' : t === 'light' ? 'dark' : 'system'));
 
-    return { theme, cycle };
+    return { theme, setTheme, cycle };
 }

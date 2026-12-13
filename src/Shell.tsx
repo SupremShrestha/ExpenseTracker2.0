@@ -1,4 +1,6 @@
-import { useState, useSyncExternalStore } from "react";
+import { Brand } from "./Brand";
+import LazySection from "./LazySection";
+import { lazy, useCallback, useState, useSyncExternalStore } from "react";
 import { today, type Expense } from "./db";
 import { useRoute, type Route } from "./useRoute";
 import { syncNow, subscribeStatus, getStatus, getError } from "./sync";
@@ -6,8 +8,9 @@ import ExpenseSheet from "./ExpenseSheet";
 import Home from "./Home";
 import Activity from "./Activity";
 import Insights from "./Insights";
-import Plan from "./Plan";
-import Settings from "./Settings";
+
+const Plan = lazy(() => import("./Plan"));
+const Settings = lazy(() => import("./Settings"));
 
 const STATUS_LABEL = {
     idle: "Synced",
@@ -25,10 +28,10 @@ const TABS: { route: Route; label: string }[] = [
 ];
 
 const TITLES: Record<Route, string> = {
-    home: "Home",
+    home: "Overview",
     activity: "Activity",
     insights: "Insights",
-    plan: "Plan",
+    plan: "Planning",
     settings: "Settings",
 };
 
@@ -67,6 +70,20 @@ function Icon({ route }: { route: Route }) {
     );
 }
 
+function SyncButton() {
+    const status = useSyncExternalStore(subscribeStatus, getStatus);
+    return (
+        <button
+            className="pill"
+            onClick={syncNow}
+            title={status === "error" ? getError() : "Tap to sync now"}
+        >
+            <span className={`dot dot-${status}`} />
+            {STATUS_LABEL[status]}
+        </button>
+    );
+}
+
 export default function Shell({
     email,
     onSignOut,
@@ -75,33 +92,46 @@ export default function Shell({
     onSignOut: () => void;
 }) {
     const { route, go } = useRoute();
-    const status = useSyncExternalStore(subscribeStatus, getStatus);
     const [month, setMonth] = useState(() => today().slice(0, 7)); // 'YYYY-MM'
     const [sheet, setSheet] = useState<{ editing: Expense | null } | null>(
         null,
     );
 
-    const edit = (e: Expense) => setSheet({ editing: e });
+    const edit = useCallback((e: Expense) => setSheet({ editing: e }), []);
 
     return (
         <>
             <header className="topbar">
                 <div className="topbar-inner">
-                    <span className="brand">{TITLES[route]}</span>
-                    <button
-                        className="pill"
-                        onClick={syncNow}
-                        title={
-                            status === "error" ? getError() : "Tap to sync now"
-                        }
-                    >
-                        <span className={`dot dot-${status}`} />
-                        {STATUS_LABEL[status]}
-                    </button>
+                    <button className="home-link" onClick={() => go("home")} aria-label="Khata home"><Brand /></button>
+                    <nav className="tabbar" aria-label="Main">
+                        <div className="tabbar-inner">
+                            {TABS.map((t) => (
+                                <button
+                                    key={t.route}
+                                    aria-current={route === t.route ? "page" : undefined}
+                                    className={`tab ${route === t.route ? "on" : ""}`}
+                                    onClick={() => go(t.route)}
+                                >
+                                    <Icon route={t.route} />
+                                    {t.label}
+                                </button>
+                            ))}
+                        </div>
+                    </nav>
+                    <SyncButton />
                 </div>
             </header>
 
-            <main className="container">
+            <main className={`container view-${route}`}>
+                <div className="page-heading">
+                    <h1>{TITLES[route]}</h1>
+                    {(route === "home" || route === "activity") && (
+                        <button className="primary new-entry" onClick={() => setSheet({ editing: null })}>
+                            <span aria-hidden="true">+</span> Add expense
+                        </button>
+                    )}
+                </div>
                 {route === "home" && (
                     <Home
                         month={month}
@@ -116,36 +146,13 @@ export default function Shell({
                 {route === "insights" && (
                     <Insights month={month} setMonth={setMonth} />
                 )}
-                {route === "plan" && <Plan />}
+                {route === "plan" && <LazySection><Plan /></LazySection>}
                 {route === "settings" && (
-                    <Settings email={email} onSignOut={onSignOut} />
+                    <LazySection>
+                        <Settings email={email} onSignOut={onSignOut} />
+                    </LazySection>
                 )}
             </main>
-
-            {(route === "home" || route === "activity") && (
-                <button
-                    className="fab"
-                    aria-label="Add expense"
-                    onClick={() => setSheet({ editing: null })}
-                >
-                    +
-                </button>
-            )}
-
-            <nav className="tabbar">
-                <div className="tabbar-inner">
-                    {TABS.map((t) => (
-                        <button
-                            key={t.route}
-                            className={`tab ${route === t.route ? "on" : ""}`}
-                            onClick={() => go(t.route)}
-                        >
-                            <Icon route={t.route} />
-                            {t.label}
-                        </button>
-                    ))}
-                </div>
-            </nav>
 
             {sheet && (
                 <ExpenseSheet

@@ -60,7 +60,7 @@ export interface Goal {
   dirty: 0 | 1;
 }
 
-export const db = new Dexie('expense-tracker') as Dexie & {
+export type AccountDb = Dexie & {
   expenses: EntityTable<Expense, 'id'>;
   categories: EntityTable<Category, 'id'>;
   recurring: EntityTable<Recurring, 'id'>;
@@ -69,53 +69,82 @@ export const db = new Dexie('expense-tracker') as Dexie & {
   meta: EntityTable<{ key: string; value: string }, 'key'>;
 };
 
-db.version(1).stores({
-  expenses: 'id, spent_on, category_id, updated_at, dirty',
-  categories: 'id, updated_at, dirty',
-  meta: 'key',
-});
+function createDb(name: string) {
+  const db = new Dexie(name) as AccountDb;
+  db.version(1).stores({
+    expenses: 'id, spent_on, category_id, updated_at, dirty',
+    categories: 'id, updated_at, dirty',
+    meta: 'key',
+  });
 
-db.version(2).stores({
-  expenses: 'id, spent_on, category_id, updated_at, dirty',
-  categories: 'id, updated_at, dirty',
-  recurring: 'id, category_id, updated_at, dirty',
-  meta: 'key',
-});
+  db.version(2).stores({
+    expenses: 'id, spent_on, category_id, updated_at, dirty',
+    categories: 'id, updated_at, dirty',
+    recurring: 'id, category_id, updated_at, dirty',
+    meta: 'key',
+  });
 
-db.version(3).stores({
-  expenses: 'id, spent_on, category_id, updated_at, dirty',
-  categories: 'id, updated_at, dirty',
-  recurring: 'id, category_id, updated_at, dirty',
-  income: 'id, received_on, updated_at, dirty',
-  goals: 'id, updated_at, dirty',
-  meta: 'key',
-});
-
-// v4: recurring rules can now be income. Existing rules are expenses.
-db.version(4)
-  .stores({
+  db.version(3).stores({
     expenses: 'id, spent_on, category_id, updated_at, dirty',
     categories: 'id, updated_at, dirty',
     recurring: 'id, category_id, updated_at, dirty',
     income: 'id, received_on, updated_at, dirty',
     goals: 'id, updated_at, dirty',
     meta: 'key',
-  })
-  .upgrade(async (tx) => {
-    await tx
-      .table('recurring')
-      .toCollection()
-      .modify((r: any) => {
-        if (!r.kind) r.kind = 'expense';
-      });
   });
+
+  // v4: recurring rules can now be income. Existing rules are expenses.
+  db.version(4)
+    .stores({
+      expenses: 'id, spent_on, category_id, updated_at, dirty',
+      categories: 'id, updated_at, dirty',
+      recurring: 'id, category_id, updated_at, dirty',
+      income: 'id, received_on, updated_at, dirty',
+      goals: 'id, updated_at, dirty',
+      meta: 'key',
+    })
+    .upgrade(async (tx) => {
+      await tx
+        .table('recurring')
+        .toCollection()
+        .modify((r: any) => {
+          if (!r.kind) r.kind = 'expense';
+        });
+    });
+
+  return db;
+}
+
+// Keep the original database in place for its recorded owner, including
+// unsynced rows. Other accounts never read or clear its finance tables.
+export async function openAccountDb(userId: string): Promise<AccountDb> {
+  if (!userId) throw new Error('Missing account ID.');
+  const legacy = createDb('expense-tracker');
+  try {
+    const owner = await legacy.meta.get('user_id');
+    if (owner?.value === userId) return legacy;
+  } catch (error) {
+    legacy.close();
+    throw error;
+  }
+  legacy.close();
+
+  const db = createDb(`expense-tracker:${userId}`);
+  try {
+    await db.open();
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
 
 const now = () => new Date().toISOString();
 export const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---------- expenses ----------
-export async function addExpense(input: {
+export async function addExpense(db: AccountDb, input: {
   amount: number;
   note?: string;
   category_id?: string | null;
@@ -136,6 +165,7 @@ export async function addExpense(input: {
 }
 
 export async function updateExpense(
+  db: AccountDb,
   id: string,
   patch: Partial<Pick<Expense, 'amount' | 'note' | 'category_id' | 'spent_on'>>
 ) {
@@ -143,14 +173,14 @@ export async function updateExpense(
 }
 
 // Soft delete, so the deletion can sync to other devices
-export async function deleteExpense(id: string) {
+export async function deleteExpense(db: AccountDb, id: string) {
   const t = now();
   await db.expenses.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
 // ---------- categories ----------
 // Returns the new category's id so callers can select it straight away.
-export async function addCategory(name: string, color: string | null = null) {
+export async function addCategory(db: AccountDb, name: string, color: string | null = null) {
   const t = now();
   const id = crypto.randomUUID();
   await db.categories.add({
@@ -167,6 +197,7 @@ export async function addCategory(name: string, color: string | null = null) {
 }
 
 export async function updateCategory(
+  db: AccountDb,
   id: string,
   patch: Partial<Pick<Category, 'name' | 'color' | 'budget'>>
 ) {
@@ -175,7 +206,7 @@ export async function updateCategory(
 
 // Soft delete. Expenses and recurring rules in this category become
 // Uncategorized, and are marked dirty so that change syncs everywhere.
-export async function deleteCategory(id: string) {
+export async function deleteCategory(db: AccountDb, id: string) {
   const t = now();
   await db.transaction('rw', db.categories, db.expenses, db.recurring, async () => {
     await db.expenses
@@ -191,7 +222,7 @@ export async function deleteCategory(id: string) {
 }
 
 // ---------- recurring rules (expenses or income) ----------
-export async function addRecurring(input: {
+export async function addRecurring(db: AccountDb, input: {
   kind: 'expense' | 'income';
   amount: number;
   note: string;
@@ -217,27 +248,23 @@ export async function addRecurring(input: {
 
 // Changes apply to entries created from now on. Entries already created stay as they are.
 export async function updateRecurring(
+  db: AccountDb,
   id: string,
   patch: Partial<
     Pick<Recurring, 'amount' | 'note' | 'category_id' | 'day_of_month' | 'starts_on'>
   >
 ) {
-  await db.transaction('rw', db.recurring, db.meta, async () => {
-    await db.recurring.update(id, { ...patch, updated_at: now(), dirty: 1 });
-    // If the start date moved, re-scan from it next time. This can't create
-    // duplicates, because every entry has a fixed ID per rule and month.
-    if (patch.starts_on !== undefined) await db.meta.delete(`rec-last:${id}`);
-  });
+  await db.recurring.update(id, { ...patch, updated_at: now(), dirty: 1 });
 }
 
 // Stops future entries. Entries already created stay.
-export async function deleteRecurring(id: string) {
+export async function deleteRecurring(db: AccountDb, id: string) {
   const t = now();
   await db.recurring.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
 // ---------- income ----------
-export async function addIncome(input: { amount: number; note: string; received_on: string }) {
+export async function addIncome(db: AccountDb, input: { amount: number; note: string; received_on: string }) {
   const t = now();
   await db.income.add({
     id: crypto.randomUUID(),
@@ -252,19 +279,20 @@ export async function addIncome(input: { amount: number; note: string; received_
 }
 
 export async function updateIncome(
+  db: AccountDb,
   id: string,
   patch: Partial<Pick<Income, 'amount' | 'note' | 'received_on'>>
 ) {
   await db.income.update(id, { ...patch, updated_at: now(), dirty: 1 });
 }
 
-export async function deleteIncome(id: string) {
+export async function deleteIncome(db: AccountDb, id: string) {
   const t = now();
   await db.income.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }
 
 // ---------- savings goals ----------
-export async function addGoal(input: {
+export async function addGoal(db: AccountDb, input: {
   name: string;
   target: number;
   saved: number;
@@ -285,6 +313,7 @@ export async function addGoal(input: {
 }
 
 export async function updateGoal(
+  db: AccountDb,
   id: string,
   patch: Partial<Pick<Goal, 'name' | 'target' | 'saved' | 'deadline'>>
 ) {
@@ -292,7 +321,7 @@ export async function updateGoal(
 }
 
 // Add (positive) or take out (negative) money. Never goes below 0.
-export async function adjustGoal(id: string, delta: number) {
+export async function adjustGoal(db: AccountDb, id: string, delta: number) {
   await db.transaction('rw', db.goals, async () => {
     const g = await db.goals.get(id);
     if (!g) return;
@@ -304,7 +333,7 @@ export async function adjustGoal(id: string, delta: number) {
   });
 }
 
-export async function deleteGoal(id: string) {
+export async function deleteGoal(db: AccountDb, id: string) {
   const t = now();
   await db.goals.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
 }

@@ -1,6 +1,7 @@
+import { useDb } from "./useDb";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, today, type Goal } from "./db";
+import { today, type Goal } from "./db";
 import GoalSheet from "./GoalSheet";
 
 const fmt = (n: number) =>
@@ -20,6 +21,7 @@ function monthsLeft(deadline: string): number | null {
 }
 
 export default function Goals() {
+    const db = useDb();
     const [sheet, setSheet] = useState<{
         goal: Goal | null;
         mode: "edit" | "money";
@@ -114,7 +116,7 @@ export default function Goals() {
                                         height: "100%",
                                         borderRadius: 4,
                                         background: reached
-                                            ? "#22c55e"
+                                            ? "var(--text)"
                                             : "var(--accent)",
                                     }}
                                 />

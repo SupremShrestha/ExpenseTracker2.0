@@ -1,12 +1,11 @@
-import { useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db, type Expense } from "./db";
-import { useCategoryLookup, useMonthExpenses } from "./useData";
+import { LIST_LIMIT, selectActivity } from "./expenses";
+import { parseAmount } from "./validation";
+import { useDeferredValue, useMemo, useState } from "react";
+import { type Expense } from "./db";
+import { useCategoryLookup, useExpenses } from "./useData";
 import { fmt } from "./format";
 import MonthNav from "./MonthNav";
 import TransactionList from "./TransactionList";
-
-const LIST_LIMIT = 200;
 
 type Props = {
     month: string;
@@ -15,9 +14,8 @@ type Props = {
 };
 
 export default function Activity({ month, setMonth, onEdit }: Props) {
-    const { categories, catName } = useCategoryLookup();
-    const monthRows = useMonthExpenses(month);
-
+    const lookup = useCategoryLookup();
+    const { categories, catName } = lookup;
     const [search, setSearch] = useState("");
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filterCat, setFilterCat] = useState(""); // '' = all, 'none' = uncategorized, else id
@@ -25,44 +23,19 @@ export default function Activity({ month, setMonth, onEdit }: Props) {
     const [maxAmt, setMaxAmt] = useState("");
     const [allMonths, setAllMonths] = useState(false);
 
-    // Every expense, newest first: only loaded when "all months" is ticked
-    const allRows = useLiveQuery(
-        () =>
-            allMonths
-                ? db.expenses
-                      .orderBy("spent_on")
-                      .reverse()
-                      .filter((e) => !e.deleted_at)
-                      .toArray()
-                : Promise.resolve([] as Expense[]),
-        [allMonths],
-    );
-
-    const q = search.trim().toLowerCase();
-    const min = parseFloat(minAmt);
-    const max = parseFloat(maxAmt);
+    const rows = useExpenses(allMonths ? null : month);
+    const q = useDeferredValue(search);
+    const min = parseAmount(minAmt);
+    const max = parseAmount(maxAmt);
+    const invalidAmount =
+        (!!minAmt && !Number.isFinite(min)) || (!!maxAmt && !Number.isFinite(max));
     const filtersActive =
-        !!q || !!filterCat || Number.isFinite(min) || Number.isFinite(max);
+        !!search.trim() || !!filterCat || !!minAmt || !!maxAmt;
 
-    const source: Expense[] = allMonths ? (allRows ?? []) : monthRows;
-    const visible = source.filter((e) => {
-        if (
-            q &&
-            !(
-                e.note.toLowerCase().includes(q) ||
-                catName(e.category_id).toLowerCase().includes(q)
-            )
-        )
-            return false;
-        if (filterCat === "none" && e.category_id !== null) return false;
-        if (filterCat && filterCat !== "none" && e.category_id !== filterCat)
-            return false;
-        if (Number.isFinite(min) && e.amount < min) return false;
-        if (Number.isFinite(max) && e.amount > max) return false;
-        return true;
-    });
-    const visibleTotal = visible.reduce((s, e) => s + e.amount, 0);
-    const shown = visible.slice(0, LIST_LIMIT);
+    const { shown, count, total } = useMemo(
+        () => selectActivity(rows ?? [], catName, { search: q, category: filterCat, min, max }),
+        [rows, catName, q, filterCat, min, max],
+    );
 
     function clearFilters() {
         setSearch("");
@@ -89,6 +62,7 @@ export default function Activity({ month, setMonth, onEdit }: Props) {
                     onChange={(e) => setSearch(e.target.value)}
                 />
                 <button
+                    aria-expanded={filtersOpen}
                     className={
                         filtersOpen || filtersActive || allMonths
                             ? "active"
@@ -104,6 +78,7 @@ export default function Activity({ month, setMonth, onEdit }: Props) {
                 <div className="card filters">
                     <div className="frow">
                         <select
+                            aria-label="Filter by category"
                             value={filterCat}
                             onChange={(e) => setFilterCat(e.target.value)}
                             style={{ flex: 1 }}
@@ -133,6 +108,9 @@ export default function Activity({ month, setMonth, onEdit }: Props) {
                             onChange={(e) => setMaxAmt(e.target.value)}
                         />
                     </div>
+                    {invalidAmount && (
+                        <small className="error">Invalid amount filters are ignored.</small>
+                    )}
                     <label
                         style={{
                             display: "flex",
@@ -153,24 +131,26 @@ export default function Activity({ month, setMonth, onEdit }: Props) {
                 </div>
             )}
 
-            <p className="muted small" style={{ margin: "10px 4px 0" }}>
-                {visible.length} expense{visible.length === 1 ? "" : "s"} ·{" "}
-                {fmt(visibleTotal)}
-            </p>
-
-            {shown.length === 0 && (
-                <p className="muted center" style={{ marginTop: 24 }}>
-                    {filtersActive ? "No matches." : "No expenses to show."}
-                </p>
-            )}
-
-            <TransactionList expenses={shown} onSelect={onEdit} />
-
-            {visible.length > LIST_LIMIT && (
-                <p className="muted small center">
-                    Showing the newest {LIST_LIMIT} of {visible.length}. Narrow
-                    the search to see the rest.
-                </p>
+            {!rows ? (
+                <p role="status" className="muted center">Loading expenses…</p>
+            ) : (
+                <div aria-busy={search !== q}>
+                    <p className="muted small" style={{ margin: "10px 4px 0" }}>
+                        {count} expense{count === 1 ? "" : "s"} · {fmt(total)}
+                    </p>
+                    {count === 0 && (
+                        <p className="muted center" style={{ marginTop: 24 }}>
+                            {filtersActive ? "No matches." : "No expenses to show."}
+                        </p>
+                    )}
+                    <TransactionList lookup={lookup} expenses={shown} onSelect={onEdit} />
+                    {count > LIST_LIMIT && (
+                        <p className="muted small center">
+                            Showing the newest {LIST_LIMIT} of {count}. Narrow
+                            the search to see the rest.
+                        </p>
+                    )}
+                </div>
             )}
         </>
     );

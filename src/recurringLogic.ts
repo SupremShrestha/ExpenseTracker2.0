@@ -1,4 +1,4 @@
-import { db, today } from './db';
+import { type AccountDb, today } from './db.ts';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -30,11 +30,10 @@ function nextMonth(month: string): string {
 // Creates any missing entries whose due date has arrived. Safe to run often.
 // Expense rules create expenses, income rules create income entries.
 // Returns how many entries were created.
-export async function generateRecurring(): Promise<number> {
+export async function generateRecurring(db: AccountDb, todayStr = today()): Promise<number> {
   const rules = await db.recurring.filter((r) => !r.deleted_at).toArray();
   if (rules.length === 0) return 0;
 
-  const todayStr = today();
   const thisMonth = todayStr.slice(0, 7);
   let created = 0;
 
@@ -42,52 +41,40 @@ export async function generateRecurring(): Promise<number> {
     const isIncome = r.kind === 'income';
     const startMonth = r.starts_on.slice(0, 7);
     const lastKey = `rec-last:${r.id}`;
-    const saved = (await db.meta.get(lastKey))?.value;
-    let month = saved && saved > startMonth ? saved : startMonth;
-    let lastDone: string | null = null;
-    let guard = 0;
-
-    while (month <= thisMonth && guard++ < 120) {
+    // A rule can also be backdated by another device or a backup restore.
+    const [savedStart, savedMonth] = (await db.meta.get(lastKey))?.value.split('|') ?? [];
+    let month = savedStart === r.starts_on && savedMonth ? savedMonth : startMonth;
+    // Compute hashes before opening the IndexedDB transaction. Crypto awaits
+    // can otherwise allow the browser to auto-commit an idle transaction.
+    const entries: { id: string; due: string }[] = [];
+    for (let i = 0; month <= thisMonth && i < 120; i++) {
       const due = dueDate(month, r.day_of_month);
       if (due <= todayStr && due >= r.starts_on) {
-        const id = await occurrenceId(r.id, month);
-        const t = new Date().toISOString();
-
-        // Soft-deleted rows still exist, so entries you deleted on purpose don't come back
-        if (isIncome) {
-          if (!(await db.income.get(id))) {
-            await db.income.add({
-              id,
-              amount: r.amount,
-              note: r.note,
-              received_on: due,
-              created_at: t,
-              updated_at: t,
-              deleted_at: null,
-              dirty: 1,
-            });
-            created++;
-          }
-        } else if (!(await db.expenses.get(id))) {
-          await db.expenses.add({
-            id,
-            category_id: r.category_id,
-            amount: r.amount,
-            note: r.note,
-            spent_on: due,
-            created_at: t,
-            updated_at: t,
-            deleted_at: null,
-            dirty: 1,
-          });
-          created++;
-        }
-        lastDone = month;
+        entries.push({ id: await occurrenceId(r.id, month), due });
       }
       month = nextMonth(month);
     }
+    if (!entries.length) continue;
 
-    if (lastDone) await db.meta.put({ key: lastKey, value: lastDone });
+    await db.transaction('rw', db.recurring, db.income, db.expenses, db.meta, async () => {
+      const current = await db.recurring.get(r.id);
+      if (!current || current.deleted_at || current.updated_at !== r.updated_at) return;
+      for (const { id, due } of entries) {
+        // Check and insert atomically across tabs. A deleted entry still counts.
+        const table = isIncome ? db.income : db.expenses;
+        if (await table.get(id)) continue;
+        const t = new Date().toISOString();
+        const row = {
+          id, amount: r.amount, note: r.note, created_at: t, updated_at: t,
+          deleted_at: null, dirty: 1 as const,
+        };
+        if (isIncome) await db.income.add({ ...row, received_on: due });
+        else await db.expenses.add({ ...row, category_id: r.category_id, spent_on: due });
+        created++;
+      }
+      const lastMonth = entries[entries.length - 1].due.slice(0, 7);
+      await db.meta.put({ key: lastKey, value: `${r.starts_on}|${lastMonth}` });
+    });
   }
   return created;
 }

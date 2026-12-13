@@ -1,33 +1,34 @@
+import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Category, type Expense } from './db';
+import type { Category, Expense } from './db';
+import { readExpenses } from './expenses';
+import { useDb } from './useDb';
+
+const noCategories: Category[] = [];
 
 export function useCategories(): Category[] {
-    return (
-        useLiveQuery(() => db.categories.filter((c) => !c.deleted_at).sortBy('name'), []) ?? []
-    );
+    const db = useDb();
+    return useLiveQuery(
+        () => db.categories.filter(c => !c.deleted_at).sortBy('name'),
+        [db],
+    ) ?? noCategories;
 }
 
-// Expenses for one month ('YYYY-MM'), newest first
-export function useMonthExpenses(month: string): Expense[] {
-    return (
-        useLiveQuery(
-            () =>
-                db.expenses
-                    .where('spent_on')
-                    .between(`${month}-01`, `${month}-32`)
-                    .filter((e) => !e.deleted_at)
-                    .sortBy('spent_on')
-                    .then((rows) => rows.reverse()),
-            [month]
-        ) ?? []
+// A null month selects the entire history for Activity.
+export function useExpenses(month: string | null): Expense[] | undefined {
+    const db = useDb();
+    const result = useLiveQuery(
+        async () => ({ month, rows: await readExpenses(db, month) }),
+        [db, month],
     );
+    return result?.month === month ? result.rows : undefined;
 }
 
 export function useCategoryLookup() {
     const categories = useCategories();
-    const catName = (id: string | null) =>
-        categories.find((c) => c.id === id)?.name ?? 'Uncategorized';
-    const catColor = (id: string | null) =>
-        categories.find((c) => c.id === id)?.color ?? null;
-    return { categories, catName, catColor };
+    return useMemo(() => {
+        const byId = new Map(categories.map(c => [c.id, c]));
+        const catName = (id: string | null) => byId.get(id ?? '')?.name ?? 'Uncategorized';
+        return { categories, catName };
+    }, [categories]);
 }

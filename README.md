@@ -1,4 +1,4 @@
-# Expense Tracker
+# Khata · Expense Tracker
 
 An offline-first personal finance app for recording expenses and income, tracking budgets and savings goals, and reviewing spending over time. The app stores data in the browser first, then synchronizes it to the signed-in user's Supabase account when a connection is available. It can also be installed as a Progressive Web App (PWA) on supported devices.
 
@@ -177,13 +177,13 @@ In the Supabase dashboard:
 
 After signing in, use the bottom navigation:
 
-- **Home:** Change the displayed month, see total expenses grouped by category, review recent expenses, and add income. Use the floating `+` button to add an expense.
+- **Home:** Change the displayed month, see total expenses grouped by category, review recent expenses, and add income. Select **Add expense** to record spending, or **View income** to edit a payment. Use the arrows on Daily spending to browse seven-day periods within the month. Select a bar to see a single day’s amount and select it again to return to the seven-day total.
 - **Activity:** Search and filter expenses for the selected month, or switch to all months. The list shows up to 200 matching rows at a time. Select an expense to edit or delete it.
 - **Insights:** Review category and daily charts, budget progress, and yearly summaries. Set budgets under **Settings → Categories**.
 - **Plan:** Create and update savings goals and monthly recurring expense or income rules.
 - **Settings:** Change the theme, manage categories and their budgets, back up or restore data, and sign out.
 
-The sync indicator in the top bar shows **Synced**, **Syncing**, **Offline**, or **Sync error**. Select it to request an immediate sync. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
+The sync indicator in the top bar shows **Synced**, **Syncing**, **Offline**, or **Sync error**. Opening the app, reconnecting, or selecting the indicator checks the full account history for late uploads from offline devices. Routine background checks only fetch recent changes. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
 
 ## Backup and import formats
 
@@ -201,7 +201,7 @@ CSV is for expenses only; it does not include income, goals, budgets, or recurri
 date,amount,category,note
 ```
 
-Dates use `YYYY-MM-DD`. Import requires `date` and `amount`; `category` and `note` are optional. Unknown category names are created during import. Re-importing identical entries skips duplicates.
+Dates use `YYYY-MM-DD`. Import requires `date` and `amount`; `category` and `note` are optional. Amounts use a decimal point. Quote amounts containing thousands separators, such as `"1,250.50"`. Rows with invalid dates or amounts are skipped. Unknown category names are created during import. Re-importing identical entries skips duplicates.
 
 ## Commands
 
@@ -210,18 +210,23 @@ Dates use `YYYY-MM-DD`. Import requires `date` and `amount`; `category` and `not
 | `npm run dev` | Start the Vite development server. |
 | `npm run build` | Type-check the app and create the production build in `dist/`. |
 | `npm run preview` | Serve the production build locally for a preview. |
+| `npm test` | Run local regression tests with Node.js 22.6+ (no Supabase account required). |
 | `npm run lint` | Run Oxlint. |
 
 The PWA service worker is generated as part of the production build. Deploy the contents of `dist/` to a static host configured to serve `index.html` for app routes. Use HTTPS in production so browsers can install the PWA and run its service worker.
+
+The sign-in screen loads first. Account data and navigation load once the app identifies the account. Charts, Plan, and Settings load on demand. The service worker precaches these files for offline use, so the first installation still downloads the full app.
 
 ## Project structure
 
 ```text
 src/
-  App.tsx              Authentication gate and sync lifecycle
+  App.tsx              Authentication gate
+  Account.tsx          Account storage and sync lifecycle
   Shell.tsx            Main navigation, sync status, and expense dialog
   Home.tsx             Monthly summary and recent expenses
   Activity.tsx         Expense history, search, and filters
+  expenses.ts          Indexed expense reads, filtering, and totals
   Insights.tsx         Budget, charts, and yearly view
   Plan.tsx             Recurring rules and savings goals
   Settings.tsx         Theme, categories, backup, and account settings
@@ -242,4 +247,4 @@ vite.config.ts         Vite and PWA configuration
 - **Sign-up says email confirmation is enabled:** Confirm the new account from its email, or change the Supabase Email provider setting to disable confirmations.
 - **Google sign-in or password reset returns to an error page:** Check the Supabase redirect allow list and provider callback configuration.
 - **Changes stay offline:** Local changes remain on the current browser profile until it can reach Supabase. Reconnect and reopen the app or select the sync indicator. Back up data before clearing site storage; IndexedDB is stored by the browser per site.
-- **A different account is used on the same browser:** The app clears the previous account's local database before syncing the newly signed-in account. Keep a JSON backup if you need a portable copy.
+- **A different account is used on the same browser:** Each account has separate local storage. Signing out or switching accounts keeps unsynced edits on this device. Sign back in to the original account to sync them. An existing installation keeps its original database for the recorded owner.

@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import Sheet from "./Sheet";
+import { useSave } from "./useSave";
+import { useDb } from "./useDb";
+import { parseAmount, isDate } from "./validation";
+import { useState } from "react";
 import {
     addIncome,
     updateIncome,
@@ -14,63 +17,54 @@ type Props = {
 };
 
 export default function IncomeSheet({ editing, onClose }: Props) {
+    const db = useDb();
     const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
     const [note, setNote] = useState(editing?.note ?? "");
     const [date, setDate] = useState(editing?.received_on ?? today());
     const [error, setError] = useState("");
+    const { saving, submit } = useSave(setError);
 
-    useEffect(() => {
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKey);
-        return () => {
-            document.body.style.overflow = prev;
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [onClose]);
 
-    async function save(e: FormEvent) {
-        e.preventDefault();
-        const value = parseFloat(amount.replace(/,/g, ""));
+    async function save() {
+        const value = parseAmount(amount);
         if (!Number.isFinite(value) || value <= 0)
-            return setError("Enter an amount above 0.");
-        if (!date) return setError("Pick a date.");
+            return setError("Enter a valid amount of at least 0.01.");
+        if (!isDate(date)) return setError("Pick a date.");
 
         const data = {
-            amount: Math.round(value * 100) / 100,
+            amount: value,
             note: note.trim(),
             received_on: date,
         };
-        if (editing) await updateIncome(editing.id, data);
-        else await addIncome(data);
+        if (editing) await updateIncome(db, editing.id, data);
+        else await addIncome(db, data);
         onClose();
     }
 
     async function remove() {
         if (!editing) return;
         if (window.confirm("Delete this income entry?")) {
-            await deleteIncome(editing.id);
+            await deleteIncome(db, editing.id);
             onClose();
         }
     }
 
     return (
-        <div className="sheet-backdrop" onClick={onClose}>
+        <Sheet onClose={onClose}>
             <form
                 className="sheet"
-                onClick={(e) => e.stopPropagation()}
-                onSubmit={save}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submit(save);
+                }}
             >
                 <div className="sheet-handle" />
-                <div className="sheet-title">
+                <div className="sheet-title" id="sheet-title">
                     {editing ? "Edit income" : "Add income"}
                 </div>
 
                 <input
-                    className="amount-input"
+                    className="amount-input" aria-label="Amount"
                     inputMode="decimal"
                     placeholder="0.00"
                     autoFocus
@@ -86,7 +80,7 @@ export default function IncomeSheet({ editing, onClose }: Props) {
                     onChange={(e) => setNote(e.target.value)}
                 />
                 <input
-                    type="date"
+                    type="date" aria-label="Date received"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                 />
@@ -102,7 +96,8 @@ export default function IncomeSheet({ editing, onClose }: Props) {
                         <button
                             type="button"
                             className="danger"
-                            onClick={remove}
+                            disabled={saving}
+                            onClick={() => submit(remove)}
                         >
                             Delete
                         </button>
@@ -110,11 +105,11 @@ export default function IncomeSheet({ editing, onClose }: Props) {
                     <button type="button" onClick={onClose}>
                         Cancel
                     </button>
-                    <button className="primary">
+                    <button className="primary" disabled={saving}>
                         {editing ? "Save" : "Add"}
                     </button>
                 </div>
             </form>
-        </div>
+        </Sheet>
     );
 }

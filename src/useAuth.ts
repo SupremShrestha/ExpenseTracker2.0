@@ -12,18 +12,20 @@ const startedInRecovery =
 
 export function useAuth() {
     const [session, setSession] = useState<Session | null>(null);
+    const [online, setOnline] = useState(navigator.onLine);
     const [loading, setLoading] = useState(true);
     const [recovering, setRecovering] = useState(startedInRecovery);
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data }) => {
-            setSession(data.session);
-            if (data.session) localStorage.setItem(CACHE_KEY, data.session.user.id);
-            setLoading(false);
-        });
+        const updateOnline = () => setOnline(navigator.onLine);
+        window.addEventListener('online', updateOnline);
+        window.addEventListener('offline', updateOnline);
+        updateOnline();
 
         const { data } = supabase.auth.onAuthStateChange((event, s) => {
+            // INITIAL_SESSION also covers a cold start with no saved session.
             setSession(s);
+            setLoading(false);
             if (event === 'PASSWORD_RECOVERY') setRecovering(true);
             if (s) localStorage.setItem(CACHE_KEY, s.user.id);
             if (event === 'SIGNED_OUT') {
@@ -31,18 +33,22 @@ export function useAuth() {
                 setRecovering(false);
             }
         });
-        return () => data.subscription.unsubscribe();
+        return () => {
+            data.subscription.unsubscribe();
+            window.removeEventListener('online', updateOnline);
+            window.removeEventListener('offline', updateOnline);
+        };
     }, []);
 
     // Offline with an expired token: the session can't refresh, but you
     // should still be able to open the app and log expenses.
     const offlineUser =
-        !session && !navigator.onLine && !!localStorage.getItem(CACHE_KEY);
+        !online ? localStorage.getItem(CACHE_KEY) : null;
 
     return {
         session,
         loading,
-        signedIn: !!session || offlineUser,
+        userId: session?.user.id ?? offlineUser,
         recovering,
         finishRecovery: () => setRecovering(false),
     };

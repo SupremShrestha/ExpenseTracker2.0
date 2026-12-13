@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import Sheet from "./Sheet";
+import { useSave } from "./useSave";
+import { useDb } from "./useDb";
+import { parseAmount, isDate } from "./validation";
+import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-    db,
     addExpense,
     updateExpense,
     deleteExpense,
@@ -11,16 +13,7 @@ import {
     type Expense,
 } from "./db";
 
-const PALETTE = [
-    "#38bdf8",
-    "#34d399",
-    "#fbbf24",
-    "#f87171",
-    "#a78bfa",
-    "#fb923c",
-    "#f472b6",
-    "#2dd4bf",
-];
+const PALETTE = ["#222222", "#555555", "#888888", "#aaaaaa", "#737373", "#444444"];
 
 type Props = {
     editing: Expense | null; // null = adding a new expense
@@ -28,11 +21,13 @@ type Props = {
 };
 
 export default function ExpenseSheet({ editing, onClose }: Props) {
+    const db = useDb();
     const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
     const [note, setNote] = useState(editing?.note ?? "");
     const [categoryId, setCategoryId] = useState(editing?.category_id ?? "");
     const [date, setDate] = useState(editing?.spent_on ?? today());
     const [error, setError] = useState("");
+    const { saving, submit } = useSave(setError);
     const [adding, setAdding] = useState(false);
     const [newName, setNewName] = useState("");
 
@@ -59,19 +54,6 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
             return [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
         }, []) ?? [];
 
-    // Lock page scroll and close on Escape while the sheet is open
-    useEffect(() => {
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKey);
-        return () => {
-            document.body.style.overflow = prev;
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [onClose]);
 
     const byId = new Map(categories.map((c) => [c.id, c]));
     const ordered = [
@@ -93,6 +75,7 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
             setCategoryId(existing.id);
         } else {
             const id = await addCategory(
+                db,
                 name,
                 PALETTE[categories.length % PALETTE.length],
             );
@@ -102,49 +85,51 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
         setAdding(false);
     }
 
-    async function save(e: FormEvent) {
-        e.preventDefault();
-        const value = parseFloat(amount.replace(/,/g, ""));
+    async function save() {
+        const value = parseAmount(amount);
         if (!Number.isFinite(value) || value <= 0) {
-            setError("Enter an amount above 0.");
+            setError("Enter a valid amount of at least 0.01.");
             return;
         }
-        if (!date) {
+        if (!isDate(date)) {
             setError("Pick a date.");
             return;
         }
         const data = {
-            amount: Math.round(value * 100) / 100,
+            amount: value,
             note: note.trim(),
             category_id: categoryId || null,
             spent_on: date,
         };
-        if (editing) await updateExpense(editing.id, data);
-        else await addExpense(data);
+        if (editing) await updateExpense(db, editing.id, data);
+        else await addExpense(db, data);
         onClose();
     }
 
     async function remove() {
         if (!editing) return;
         if (window.confirm("Delete this expense?")) {
-            await deleteExpense(editing.id);
+            await deleteExpense(db, editing.id);
             onClose();
         }
     }
 
     return (
-        <div className="sheet-backdrop" onClick={onClose}>
+        <Sheet onClose={onClose}>
             <form
                 className="sheet"
-                onClick={(e) => e.stopPropagation()}
-                onSubmit={save}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submit(save);
+                }}
             >
                 <div className="sheet-handle" />
-                <div className="sheet-title">
+                <div className="sheet-title" id="sheet-title">
                     {editing ? "Edit expense" : "Add expense"}
                 </div>
 
-                <input
+                <label className="eyebrow center" htmlFor="expense-amount">Amount</label>
+                <input id="expense-amount"
                     className="amount-input"
                     inputMode="decimal"
                     placeholder="0.00"
@@ -156,7 +141,7 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
                     }}
                 />
 
-                {/* Category row: always visible, so you can pick or create one */}
+                <div className="eyebrow">Category</div>
                 <div className="chips">
                     {chipIds.map((id) => {
                         const c = byId.get(id);
@@ -165,6 +150,7 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
                             <button
                                 type="button"
                                 key={id}
+                                aria-pressed={categoryId === id}
                                 className={`chip ${categoryId === id ? "on" : ""}`}
                                 onClick={() =>
                                     setCategoryId(categoryId === id ? "" : id)
@@ -204,14 +190,15 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
                             onKeyDown={(e) => {
                                 if (e.key === "Enter") {
                                     e.preventDefault(); // don't submit the expense form
-                                    createCategory();
+                                    submit(createCategory);
                                 }
                             }}
                         />
                         <button
                             type="button"
                             className="primary"
-                            onClick={createCategory}
+                            disabled={saving}
+                            onClick={() => submit(createCategory)}
                         >
                             Create
                         </button>
@@ -234,12 +221,14 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
                     </select>
                 )}
 
-                <input
+                <label className="eyebrow" htmlFor="expense-note">Note</label>
+                <input id="expense-note"
                     placeholder="Note (optional)"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                 />
-                <input
+                <label className="eyebrow" htmlFor="expense-date">Date</label>
+                <input id="expense-date"
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
@@ -256,7 +245,8 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
                         <button
                             type="button"
                             className="danger"
-                            onClick={remove}
+                            disabled={saving}
+                            onClick={() => submit(remove)}
                         >
                             Delete
                         </button>
@@ -264,11 +254,11 @@ export default function ExpenseSheet({ editing, onClose }: Props) {
                     <button type="button" onClick={onClose}>
                         Cancel
                     </button>
-                    <button className="primary">
-                        {editing ? "Save" : "Add"}
+                    <button className="primary" disabled={saving}>
+                        {editing ? "Save changes" : "Add expense"}
                     </button>
                 </div>
             </form>
-        </div>
+        </Sheet>
     );
 }

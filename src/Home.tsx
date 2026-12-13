@@ -1,6 +1,8 @@
 import type { Expense } from "./db";
-import { useCategoryLookup, useMonthExpenses } from "./useData";
-import { fmt } from "./format";
+import { useCategoryLookup, useExpenses } from "./useData";
+import { categoryShade, fmt } from "./format";
+import Flow from "./Flow";
+import SpendingChart from "./SpendingChart";
 import MonthNav from "./MonthNav";
 import Income from "./Income";
 import TransactionList from "./TransactionList";
@@ -15,8 +17,9 @@ type Props = {
 };
 
 export default function Home({ month, setMonth, onEdit, onSeeAll }: Props) {
-    const expenses = useMonthExpenses(month);
-    const { catName, catColor } = useCategoryLookup();
+    const expenses = useExpenses(month) ?? [];
+    const lookup = useCategoryLookup();
+    const { catName } = lookup;
 
     const total = expenses.reduce((s, e) => s + e.amount, 0);
     const byCategory = new Map<string | null, number>();
@@ -27,53 +30,53 @@ export default function Home({ month, setMonth, onEdit, onSeeAll }: Props) {
         );
     }
 
+    const breakdown = [...byCategory].sort((a, b) => b[1] - a[1]);
+
     return (
         <>
-            <MonthNav month={month} onChange={setMonth} />
+            <div className="dashboard-grid">
+                <section className="statement">
+                    <Flow />
+                    <MonthNav month={month} onChange={setMonth} />
+                    <div className="eyebrow">Total spent</div>
+                    <div className="spent" aria-live="polite">{fmt(total)}</div>
+                    <Income month={month} spent={total} />
+                </section>
+                <SpendingChart key={month} month={month} expenses={expenses} />
+            </div>
 
-            <section className="card summary">
-                <div className="muted small">Spent this month</div>
-                <div className="big">{fmt(total)}</div>
-                <div className="chips">
-                    {[...byCategory]
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([id, sum]) => (
-                            <span className="chip static" key={id ?? "none"}>
-                                <i
-                                    className="swatch"
-                                    style={{
-                                        background: catColor(id) ?? "#9ca3af",
-                                    }}
-                                />
-                                {catName(id)} {fmt(sum)}
-                            </span>
-                        ))}
-                </div>
-                {expenses.length === 0 && (
-                    <p className="muted small" style={{ margin: 0 }}>
-                        Nothing here yet. Tap + to add an expense.
-                    </p>
-                )}
-            </section>
-
-            <Income month={month} spent={total} />
-
-            {expenses.length > 0 && (
-                <>
-                    <h3 style={{ marginTop: 20 }}>Recent</h3>
-                    <TransactionList
-                        expenses={expenses.slice(0, RECENT)}
-                        onSelect={onEdit}
-                    />
-                    {expenses.length > RECENT && (
-                        <p className="center" style={{ marginTop: 12 }}>
-                            <button onClick={onSeeAll}>
-                                See all {expenses.length} expenses
-                            </button>
-                        </p>
+            <div className="ledger dashboard-grid">
+                <section className="panel">
+                    <div className="between section-heading">
+                        <h2>Recent expenses</h2>
+                        <button className="link" onClick={onSeeAll}>View all ↗</button>
+                    </div>
+                    {expenses.length === 0 ? (
+                        <p className="empty">Add your first expense to see it here.</p>
+                    ) : (
+                        <TransactionList compact lookup={lookup} expenses={expenses.slice(0, RECENT)} onSelect={onEdit} />
                     )}
-                </>
-            )}
+                </section>
+                <section className="panel">
+                    <h2>Spending by category</h2>
+                    {breakdown.length === 0 && <p className="empty">Your spending breakdown will appear here.</p>}
+                    {total > 0 && (
+                        <div className="shares" aria-hidden="true">
+                            {breakdown.map(([id, sum], rank) => (
+                                <span key={id ?? "none"} style={{ flex: sum, background: categoryShade(rank) }} />
+                            ))}
+                        </div>
+                    )}
+                    {breakdown.map(([id, sum], rank) => (
+                        <div className="breakdown" key={id ?? "none"}>
+                            <i className="swatch" style={{ background: categoryShade(rank) }} />
+                            <span>{catName(id)}</span>
+                            <small>{total ? Math.round(sum * 100 / total) : 0}%</small>
+                            <b>{fmt(sum)}</b>
+                        </div>
+                    ))}
+                </section>
+            </div>
         </>
     );
 }

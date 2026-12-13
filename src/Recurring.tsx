@@ -1,7 +1,9 @@
+import { useSave } from "./useSave";
+import { useDb } from "./useDb";
+import { parseAmount, isDate } from "./validation";
 import { useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-    db,
     addRecurring,
     updateRecurring,
     deleteRecurring,
@@ -14,6 +16,7 @@ import { fmt } from "./format";
 type Kind = "expense" | "income";
 
 export default function Recurring() {
+    const db = useDb();
     const [editingId, setEditingId] = useState<string | null>(null);
     const [kind, setKind] = useState<Kind>("expense");
     const [amount, setAmount] = useState("");
@@ -22,6 +25,7 @@ export default function Recurring() {
     const [day, setDay] = useState("1");
     const [startsOn, setStartsOn] = useState(today());
     const [error, setError] = useState("");
+    const { saving, submit } = useSave(setError);
     const formRef = useRef<HTMLDivElement>(null);
 
     const categories = useCategories();
@@ -64,23 +68,23 @@ export default function Recurring() {
     }
 
     async function save() {
-        const value = parseFloat(amount.replace(/,/g, ""));
-        const d = parseInt(day, 10);
+        const value = parseAmount(amount);
+        const d = Number(day);
         if (!Number.isFinite(value) || value <= 0)
-            return setError("Enter an amount above 0.");
+            return setError("Enter a valid amount of at least 0.01.");
         if (!Number.isInteger(d) || d < 1 || d > 31)
             return setError("Day must be between 1 and 31.");
-        if (!startsOn) return setError("Pick a start date.");
+        if (!isDate(startsOn)) return setError("Pick a start date.");
 
         const data = {
-            amount: Math.round(value * 100) / 100,
+            amount: value,
             note: note.trim(),
             category_id: kind === "income" ? null : categoryId || null,
             day_of_month: d,
             starts_on: startsOn,
         };
-        if (editingId) await updateRecurring(editingId, data);
-        else await addRecurring({ ...data, kind });
+        if (editingId) await updateRecurring(db, editingId, data);
+        else await addRecurring(db, { ...data, kind });
         reset();
     }
 
@@ -90,7 +94,7 @@ export default function Recurring() {
                 `Stop "${r.note || r.amount}"? Entries already created will stay.`,
             )
         ) {
-            await deleteRecurring(r.id);
+            await deleteRecurring(db, r.id);
             if (editingId === r.id) reset();
         }
     }
@@ -124,7 +128,7 @@ export default function Recurring() {
                             <span style={{ flex: 1, minWidth: 0 }}>
                                 <b
                                     style={{
-                                        color: income ? "#22c55e" : undefined,
+                                        color: income ? "var(--text)" : undefined,
                                     }}
                                 >
                                     {income ? "+" : ""}
@@ -244,7 +248,8 @@ export default function Recurring() {
                     <button
                         className="primary"
                         style={{ flex: 1 }}
-                        onClick={save}
+                        disabled={saving}
+                        onClick={() => submit(save)}
                     >
                         {editingId ? "Save changes" : "Add"}
                     </button>

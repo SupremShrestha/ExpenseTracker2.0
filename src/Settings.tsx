@@ -3,7 +3,7 @@ import Categories from "./Categories";
 import DataTools from "./DataTools";
 
 const THEME_LABEL = {
-    system: "Automatic (follows your device)",
+    system: "System",
     light: "Light",
     dark: "Dark",
 };
@@ -15,22 +15,19 @@ export default function Settings({
     email: string | null;
     onSignOut: () => void;
 }) {
-    const { theme, cycle } = useTheme();
+    const { theme, setTheme } = useTheme();
 
     return (
         <>
             <section className="card">
                 <h3>Appearance</h3>
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 8,
-                    }}
-                >
-                    <span>{THEME_LABEL[theme]}</span>
-                    <button onClick={cycle}>Change</button>
+                <div className="theme-picker" role="group" aria-label="Appearance">
+                    {(["system", "light", "dark"] as const).map(option => (
+                        <button key={option} aria-pressed={theme === option}
+                            onClick={() => setTheme(option)}>
+                            {THEME_LABEL[option]}
+                        </button>
+                    ))}
                 </div>
             </section>
 

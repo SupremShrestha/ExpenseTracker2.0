@@ -1,7 +1,7 @@
 import type { Category, Expense } from "./db";
 
 const barColor = (spent: number, budget: number) =>
-    spent > budget ? "#ef4444" : spent >= budget * 0.8 ? "#f59e0b" : "#22c55e";
+    spent > budget ? "var(--danger)" : spent >= budget * 0.8 ? "var(--muted)" : "var(--text)";
 
 function Bar({
     label,

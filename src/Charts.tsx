@@ -1,3 +1,4 @@
+import { categoryShade } from "./format";
 import {
     BarChart,
     Bar,
@@ -10,16 +11,6 @@ import {
 } from "recharts";
 import type { Expense } from "./db";
 
-const COLORS = [
-    "#38bdf8",
-    "#34d399",
-    "#fbbf24",
-    "#f87171",
-    "#a78bfa",
-    "#fb923c",
-    "#f472b6",
-    "#2dd4bf",
-];
 const round = (n: number) => Math.round(n * 100) / 100;
 const tick = { fill: "currentColor", fontSize: 12 };
 
@@ -27,10 +18,9 @@ type Props = {
     month: string; // 'YYYY-MM'
     expenses: Expense[];
     catName: (id: string | null) => string;
-    catColor: (id: string | null) => string | null;
 };
 
-export default function Charts({ month, expenses, catName, catColor }: Props) {
+export default function Charts({ month, expenses, catName }: Props) {
     if (expenses.length === 0) return null;
 
     const [y, m] = month.split("-").map(Number);
@@ -51,7 +41,6 @@ export default function Charts({ month, expenses, catName, catColor }: Props) {
         .map(([id, total]) => ({
             name: catName(id),
             total: round(total),
-            color: catColor(id),
         }))
         .sort((a, b) => b.total - a.total);
     const byDay = daily.map((d) => ({ ...d, total: round(d.total) }));
@@ -84,11 +73,11 @@ export default function Charts({ month, expenses, catName, catColor }: Props) {
                             cursor={{ fill: "rgba(128,128,128,0.15)" }}
                             contentStyle={{ color: "#111" }}
                         />
-                        <Bar dataKey="total" radius={[0, 4, 4, 0]}>
-                            {byCat.map((d, i) => (
+                        <Bar isAnimationActive={false} dataKey="total" radius={[0, 4, 4, 0]}>
+                            {byCat.map((_, i) => (
                                 <Cell
                                     key={i}
-                                    fill={d.color ?? COLORS[i % COLORS.length]}
+                                    fill={categoryShade(i)}
                                 />
                             ))}
                         </Bar>
@@ -118,9 +107,9 @@ export default function Charts({ month, expenses, catName, catColor }: Props) {
                             contentStyle={{ color: "#111" }}
                             labelFormatter={(d) => `Day ${d}`}
                         />
-                        <Bar
+                        <Bar isAnimationActive={false}
                             dataKey="total"
-                            fill="#38bdf8"
+                            fill="var(--text)"
                             radius={[3, 3, 0, 0]}
                         />
                     </BarChart>

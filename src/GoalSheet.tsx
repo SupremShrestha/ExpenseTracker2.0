@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import Sheet from "./Sheet";
+import { useSave } from "./useSave";
+import { useDb } from "./useDb";
+import { parseAmount, isDate, MAX_AMOUNT } from "./validation";
+import { useState } from "react";
 import { addGoal, updateGoal, deleteGoal, adjustGoal, type Goal } from "./db";
 
 type Props = {
@@ -15,84 +18,73 @@ const fmt = (n: number) =>
     });
 
 export default function GoalSheet({ goal, mode, onClose }: Props) {
+    const db = useDb();
     const [name, setName] = useState(goal?.name ?? "");
     const [target, setTarget] = useState(goal ? String(goal.target) : "");
     const [saved, setSaved] = useState(goal ? String(goal.saved) : "0");
     const [deadline, setDeadline] = useState(goal?.deadline ?? "");
     const [amount, setAmount] = useState("");
     const [error, setError] = useState("");
+    const { saving, submit } = useSave(setError);
 
-    useEffect(() => {
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKey);
-        return () => {
-            document.body.style.overflow = prev;
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [onClose]);
 
-    const num = (s: string) => parseFloat(s.replace(/,/g, ""));
-
-    async function saveGoal(e: FormEvent) {
-        e.preventDefault();
-        const t = num(target);
-        const s = num(saved || "0");
+    async function saveGoal() {
+        const t = parseAmount(target);
+        const s = parseAmount(saved || "0");
         if (!name.trim()) return setError("Give the goal a name.");
         if (!Number.isFinite(t) || t <= 0)
             return setError("Target must be above 0.");
         if (!Number.isFinite(s) || s < 0)
-            return setError("Saved so far can’t be negative.");
+            return setError("Enter a valid saved amount of 0 or more.");
+        if (deadline && !isDate(deadline)) return setError("Pick a valid deadline.");
 
         const data = {
             name: name.trim(),
-            target: Math.round(t * 100) / 100,
-            saved: Math.round(s * 100) / 100,
+            target: t,
+            saved: s,
             deadline: deadline || null,
         };
-        if (goal) await updateGoal(goal.id, data);
-        else await addGoal(data);
+        if (goal) await updateGoal(db, goal.id, data);
+        else await addGoal(db, data);
         onClose();
     }
 
     async function removeGoal() {
         if (goal && window.confirm(`Delete the goal "${goal.name}"?`)) {
-            await deleteGoal(goal.id);
+            await deleteGoal(db, goal.id);
             onClose();
         }
     }
 
     async function move(sign: 1 | -1) {
-        const v = num(amount);
+        const v = parseAmount(amount);
         if (!goal) return;
         if (!Number.isFinite(v) || v <= 0)
-            return setError("Enter an amount above 0.");
-        await adjustGoal(goal.id, sign * v);
+            return setError("Enter a valid amount of at least 0.01.");
+        if (sign === 1 && goal.saved + v > MAX_AMOUNT)
+            return setError("The saved amount would exceed the limit.");
+        await adjustGoal(db, goal.id, sign * v);
         onClose();
     }
 
     // ---------- add / take out money ----------
     if (mode === "money" && goal) {
         return (
-            <div className="sheet-backdrop" onClick={onClose}>
+            <Sheet onClose={onClose}>
                 <form
                     className="sheet"
-                    onClick={(e) => e.stopPropagation()}
                     onSubmit={(e) => {
                         e.preventDefault();
-                        move(1);
+                        submit(() => move(1));
                     }}
                 >
                     <div className="sheet-handle" />
-                    <div className="sheet-title">{goal.name}</div>
+                    <div className="sheet-title" id="sheet-title">{goal.name}</div>
                     <p className="muted small center" style={{ margin: 0 }}>
                         Saved {fmt(goal.saved)} of {fmt(goal.target)}
                     </p>
                     <input
-                        className="amount-input"
+                        className="amount-input" aria-label="Amount"
                         inputMode="decimal"
                         placeholder="0.00"
                         autoFocus
@@ -111,26 +103,28 @@ export default function GoalSheet({ goal, mode, onClose }: Props) {
                         <button type="button" onClick={onClose}>
                             Cancel
                         </button>
-                        <button type="button" onClick={() => move(-1)}>
+                        <button type="button" disabled={saving} onClick={() => submit(() => move(-1))}>
                             Take out
                         </button>
-                        <button className="primary">Add</button>
+                        <button className="primary" disabled={saving}>Add</button>
                     </div>
                 </form>
-            </div>
+            </Sheet>
         );
     }
 
     // ---------- create / edit goal ----------
     return (
-        <div className="sheet-backdrop" onClick={onClose}>
+        <Sheet onClose={onClose}>
             <form
                 className="sheet"
-                onClick={(e) => e.stopPropagation()}
-                onSubmit={saveGoal}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    submit(saveGoal);
+                }}
             >
                 <div className="sheet-handle" />
-                <div className="sheet-title">
+                <div className="sheet-title" id="sheet-title">
                     {goal ? "Edit goal" : "New savings goal"}
                 </div>
 
@@ -180,7 +174,8 @@ export default function GoalSheet({ goal, mode, onClose }: Props) {
                         <button
                             type="button"
                             className="danger"
-                            onClick={removeGoal}
+                            disabled={saving}
+                            onClick={() => submit(removeGoal)}
                         >
                             Delete
                         </button>
@@ -188,11 +183,11 @@ export default function GoalSheet({ goal, mode, onClose }: Props) {
                     <button type="button" onClick={onClose}>
                         Cancel
                     </button>
-                    <button className="primary">
+                    <button className="primary" disabled={saving}>
                         {goal ? "Save" : "Create"}
                     </button>
                 </div>
             </form>
-        </div>
+        </Sheet>
     );
 }

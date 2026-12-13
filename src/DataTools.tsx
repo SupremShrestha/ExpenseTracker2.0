@@ -1,6 +1,8 @@
+import { useDb } from "./useDb";
+import { parseAmount, isDate, isMoney, isTimestamp, isUuid, restoredBudget } from "./validation";
 import { useRef, useState } from "react";
 import type { Table } from "dexie";
-import { db, today, type Category, type Expense } from "./db";
+import { type AccountDb, today, type Category, type Expense } from "./db";
 
 // ======================= shared helpers =======================
 function download(filename: string, blob: Blob) {
@@ -49,6 +51,7 @@ function parseCsv(input: string): string[][] {
             row = [];
         } else field += ch;
     }
+    if (inQuotes) throw new Error("The CSV contains an unclosed quote.");
     if (field !== "" || row.length) {
         row.push(field);
         rows.push(row);
@@ -63,7 +66,7 @@ const dupKey = (
     note: string,
 ) => `${date}|${amount.toFixed(2)}|${catId ?? ""}|${note}`;
 
-async function exportCsv() {
+async function exportCsv(db: AccountDb) {
     const [cats, exps] = await Promise.all([
         db.categories.filter((c) => !c.deleted_at).toArray(),
         db.expenses.filter((e) => !e.deleted_at).sortBy("spent_on"),
@@ -91,7 +94,7 @@ async function exportCsv() {
     return exps.length;
 }
 
-async function importCsv(text: string) {
+async function importCsv(db: AccountDb, text: string) {
     const rows = parseCsv(text);
     if (rows.length < 2) throw new Error("The file has no data rows.");
 
@@ -133,9 +136,10 @@ async function importCsv(text: string) {
 
         for (const r of rows.slice(1)) {
             const date = (r[iDate] ?? "").trim();
-            const amount = parseFloat((r[iAmt] ?? "").replace(/,/g, "").trim());
+            const amount = parseAmount(r[iAmt] ?? "");
             if (
-                !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+                r.length > head.length ||
+                !isDate(date) ||
                 !Number.isFinite(amount) ||
                 amount <= 0
             ) {
@@ -166,8 +170,7 @@ async function importCsv(text: string) {
             }
 
             const note = iNote >= 0 ? (r[iNote] ?? "").trim() : "";
-            const rounded = Math.round(amount * 100) / 100;
-            if (seen.has(dupKey(date, rounded, catId, note))) {
+            if (seen.has(dupKey(date, amount, catId, note))) {
                 dupes++;
                 continue;
             }
@@ -175,7 +178,7 @@ async function importCsv(text: string) {
             expsToAdd.push({
                 id: crypto.randomUUID(),
                 category_id: catId,
-                amount: rounded,
+                amount,
                 note,
                 spent_on: date,
                 created_at: t,
@@ -195,10 +198,6 @@ async function importCsv(text: string) {
 
 // ======================= full backup (JSON) =======================
 const isStr = (s: unknown) => typeof s === "string";
-const isNum = (n: unknown) => typeof n === "number" && Number.isFinite(n);
-const isDate = (s: unknown) =>
-    typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
-
 type SetDef = {
     key: string;
     table: Table<any, string>;
@@ -206,23 +205,22 @@ type SetDef = {
     fix: (r: any) => any;
 };
 
-const SETS: SetDef[] = [
+const backupSets = (db: AccountDb): SetDef[] => [
     {
         key: "categories",
         table: db.categories as unknown as Table<any, string>,
-        valid: (r) => isStr(r.name),
+        valid: (r) => isStr(r.name) && !Number.isNaN(restoredBudget(r.budget)),
         fix: (r) => ({
             ...r,
             color: r.color ?? null,
-            budget: isNum(r.budget) ? r.budget : null,
+            budget: restoredBudget(r.budget),
         }),
     },
     {
         key: "recurring",
         table: db.recurring as unknown as Table<any, string>,
         valid: (r) =>
-            isNum(r.amount) &&
-            r.amount >= 0 &&
+            isMoney(r.amount) &&
             Number.isInteger(r.day_of_month) &&
             r.day_of_month >= 1 &&
             r.day_of_month <= 31 &&
@@ -237,7 +235,7 @@ const SETS: SetDef[] = [
     {
         key: "income",
         table: db.income as unknown as Table<any, string>,
-        valid: (r) => isNum(r.amount) && r.amount >= 0 && isDate(r.received_on),
+        valid: (r) => isMoney(r.amount) && isDate(r.received_on),
         fix: (r) => ({ ...r, note: r.note ?? "" }),
     },
     {
@@ -245,16 +243,16 @@ const SETS: SetDef[] = [
         table: db.goals as unknown as Table<any, string>,
         valid: (r) =>
             isStr(r.name) &&
-            isNum(r.target) &&
+            isMoney(r.target) &&
             r.target > 0 &&
-            isNum(r.saved) &&
-            r.saved >= 0,
+            isMoney(r.saved) &&
+            (r.deadline == null || isDate(r.deadline)),
         fix: (r) => ({ ...r, deadline: r.deadline ?? null }),
     },
     {
         key: "expenses",
         table: db.expenses as unknown as Table<any, string>,
-        valid: (r) => isNum(r.amount) && r.amount >= 0 && isDate(r.spent_on),
+        valid: (r) => isMoney(r.amount) && isDate(r.spent_on),
         fix: (r) => ({
             ...r,
             note: r.note ?? "",
@@ -270,14 +268,14 @@ const strip = (rows: any[]) =>
         return o;
     });
 
-async function exportJson() {
+async function exportJson(db: AccountDb) {
     const out: Record<string, unknown> = {
         app: "expense-tracker",
         version: 1,
         exported_at: new Date().toISOString(),
     };
     let count = 0;
-    for (const s of SETS) {
+    for (const s of backupSets(db)) {
         const rows = await s.table.filter((r: any) => !r.deleted_at).toArray();
         out[s.key] = strip(rows);
         count += rows.length;
@@ -289,7 +287,7 @@ async function exportJson() {
     return count;
 }
 
-async function importJson(text: string) {
+async function importJson(db: AccountDb, text: string) {
     let data: any;
     try {
         data = JSON.parse(text);
@@ -305,13 +303,16 @@ async function importJson(text: string) {
         invalid = 0;
 
     await db.transaction("rw", db.tables, async () => {
-        for (const s of SETS) {
+        for (const s of backupSets(db)) {
             const rows: any[] = Array.isArray(data[s.key]) ? data[s.key] : [];
             for (const raw of rows) {
                 if (
                     !raw ||
-                    !isStr(raw.id) ||
-                    !isStr(raw.updated_at) ||
+                    !isUuid(raw.id) ||
+                    (raw.category_id != null && !isUuid(raw.category_id)) ||
+                    !isTimestamp(raw.updated_at) ||
+                    (raw.created_at != null && !isTimestamp(raw.created_at)) ||
+                    (raw.note != null && !isStr(raw.note)) ||
                     !s.valid(raw)
                 ) {
                     invalid++;
@@ -344,6 +345,7 @@ async function importJson(text: string) {
 
 // ======================= UI =======================
 export default function DataTools() {
+    const db = useDb();
     const csvRef = useRef<HTMLInputElement>(null);
     const jsonRef = useRef<HTMLInputElement>(null);
     const [msg, setMsg] = useState("");
@@ -361,7 +363,7 @@ export default function DataTools() {
         e.target.value = "";
         if (!file) return;
         await run(async () => {
-            const r = await importCsv(await file.text());
+            const r = await importCsv(db, await file.text());
             return (
                 `Imported ${r.added} expenses` +
                 (r.dupes ? `, skipped ${r.dupes} duplicates` : "") +
@@ -377,7 +379,7 @@ export default function DataTools() {
         e.target.value = "";
         if (!file) return;
         await run(async () => {
-            const r = await importJson(await file.text());
+            const r = await importJson(db, await file.text());
             return (
                 `Restored ${r.added} new and ${r.updated} updated items` +
                 (r.current ? `, ${r.current} were already up to date` : "") +
@@ -406,7 +408,7 @@ export default function DataTools() {
                         onClick={() =>
                             run(
                                 async () =>
-                                    `Backed up ${await exportJson()} items.`,
+                                    `Backed up ${await exportJson(db)} items.`,
                             )
                         }
                     >
@@ -435,7 +437,7 @@ export default function DataTools() {
                         onClick={() =>
                             run(
                                 async () =>
-                                    `Exported ${await exportCsv()} expenses.`,
+                                    `Exported ${await exportCsv(db)} expenses.`,
                             )
                         }
                     >

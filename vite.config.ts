@@ -9,11 +9,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'Expense Tracker',
-        short_name: 'Expenses',
+        name: 'Khata · Expense Tracker',
+        short_name: 'Khata',
         description: 'Offline-first personal expense tracker',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#101010',
+        background_color: '#101010',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -24,7 +24,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2}'],
       },
     }),
   ],
