@@ -34,8 +34,13 @@ test("subscription tracking, alerts and Nepali calendar persist across reloads",
     await bell.click();
     await expect(sheet).toContainText("Music");
     await sheet.getByText("Mark all as read").click();
+    // The sheet closes after IndexedDB commits. Reloading sooner can abort the write.
+    await expect(sheet).toBeHidden();
+    const emptyBell = page.getByRole("button", { name: "Notifications, 0 unread", exact: true });
+    await expect(emptyBell).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Notifications, 0 unread" })).toBeVisible();
+    await expect(panel).toContainText("Music");
+    await expect(emptyBell).toBeVisible();
     await page.getByRole("button", { name: "Insights" }).click();
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
     await page.getByRole("button", { name: /Apr 16, 3 Baisakh/ }).click();
@@ -90,6 +95,8 @@ test("Nepali quick entry triggers both budget milestones with discreet opt-in al
     await bell.click();
     await expect(sheet).toContainText("80% of budget reached");
     await sheet.getByText("Mark all as read").click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("button", { name: "Notifications, 0 unread" })).toBeVisible();
     await add("Rs 20");
     await bell.click();
     await expect(sheet).toContainText("100% of budget reached");

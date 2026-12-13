@@ -40,9 +40,10 @@ test("phone gestures navigate months, edit, duplicate and reveal delete", async 
     await gesture(month, -85);
     await expect(month).toHaveText(original);
 
-    await page.getByRole("button", { name: "Activity" }).tap();
-    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
-    const row = page.getByRole("button", { name: /Train/ });
+    await page.getByRole("navigation").getByRole("button", { name: "Activity", exact: true }).tap();
+    // Home also shows the Train row under "Recent activity" until routing completes.
+    await expect(page.getByRole("heading", { name: "Activity", exact: true, level: 1 })).toBeVisible();
+    const row = page.locator("main.view-activity").getByRole("button", { name: /Train/ });
     await expect(row).toBeVisible();
     await gesture(row, 90);
     await expect(sheet).toHaveAccessibleName("Edit expense");

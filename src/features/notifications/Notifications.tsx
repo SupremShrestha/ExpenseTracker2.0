@@ -88,7 +88,9 @@ export default function Notifications({ date }: { date: string }) {
     const count = alerts?.length ?? 0;
     return (
         <>
-            <button className="bell" aria-label={"Notifications, " + count + " unread"} onClick={() => setOpen(true)}>
+            <button className="bell" disabled={alerts === undefined}
+                aria-label={alerts === undefined ? "Loading notifications" : "Notifications, " + count + " unread"}
+                onClick={() => setOpen(true)}>
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8"
                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M18 9a6 6 0 0 0-12 0c0 7-3 6-3 8h18c0-2-3-1-3-8M10 20a2.5 2.5 0 0 0 4 0" />
