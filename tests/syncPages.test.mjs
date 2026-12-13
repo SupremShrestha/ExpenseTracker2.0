@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
-import { syncPages } from "../src/syncPages.ts";
+import { syncPages } from "../src/services/sync/syncPages.ts";
 
 function mockClient(fetch) {
     return createClient("https://example.invalid", "test", {

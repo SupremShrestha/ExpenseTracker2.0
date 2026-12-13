@@ -16,6 +16,10 @@ export default defineConfig({
         background_color: '#101010',
         display: 'standalone',
         start_url: '/',
+        shortcuts: [
+          { name: 'Add expense', url: '/#/add-expense' },
+          { name: 'Add income', url: '/#/add-income' },
+        ],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },

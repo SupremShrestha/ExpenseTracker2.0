@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isDate, isMoney, isTimestamp, isUuid, parseAmount, restoredBudget, MAX_AMOUNT } from "../src/validation.ts";
+import { isDate, isMoney, isTimestamp, isUuid, parseAmount, restoredBudget, MAX_AMOUNT } from "../src/utils/validation.ts";
 
 test("budgets and filters use the whole grouped amount", () => {
     assert.equal(parseAmount("1,000"), 1000);

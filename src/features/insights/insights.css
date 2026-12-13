@@ -1,0 +1,113 @@
+.insight-tabs, .period-picker {
+    display: flex; gap: 4px; padding: 4px;
+    border-radius: 15px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.insight-tabs { margin-bottom: 20px }
+.insight-tabs button, .period-picker button {
+    flex: 1; border: 0; padding: 11px 3px; border-radius: 11px;
+    background: transparent; color: var(--muted);
+}
+.insight-tabs button:hover, .period-picker button:hover { color: var(--text) }
+.insight-tabs button[aria-pressed="true"], .period-picker button[aria-pressed="true"] {
+    background: var(--text); color: var(--surface);
+}
+
+/* Cumulative spending */
+.pace {
+    margin: 18px 0;
+    color: white;
+    background: #121212;
+    border-radius: 22px;
+    border: 1px solid #303030;
+    padding: clamp(18px, 3vw, 30px);
+    container-type: inline-size;
+}
+.pace-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px }
+.pace-title span, .pace-metrics, .pace-key, .pace small { color: #c4c4c4; font-size: .83rem }
+.pace-title h2 { margin-top: 3px; font-size: clamp(2rem, 9cqi, 3.2rem); letter-spacing: -.055em; overflow-wrap: anywhere }
+.pace-title > div { min-width: 0 }
+.pace-title strong { font-size: .84rem; font-weight: 560; border: 1px solid #545454; padding: 6px 12px; border-radius: 22px }
+.pace-chart { display: block; width: 100%; height: clamp(95px, 26cqi, 154px); margin: 18px 0 0 }
+.pace-key { display: flex; align-items: center; gap: 5px 16px; flex-wrap: wrap; font-size: .76rem; margin: 12px 0 16px }
+.pace-key span { display: inline-flex; align-items: center; gap: 6px }
+.pace-key span::before { content: ""; width: 19px; border-top: 2px solid white }
+.pace-key span + span::before { border-top: 2px dashed #aaa }
+.pace-metrics {
+    border-top: 1px solid #ffffff40; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px; padding-top: 16px; font-size: clamp(.72rem, 3.3cqi, .85rem);
+}
+.pace-metrics b {
+    display: block; color: white; font-size: clamp(1rem, 5cqi, 1.4rem); font-weight: 580;
+    letter-spacing: -.035em; overflow-wrap: anywhere; margin-top: 3px;
+}
+.pace-metrics div:last-child { text-align: right }
+.pace-metrics div:nth-child(2) { text-align: center }
+.pace small { display: block; font-size: .76rem; margin-top: 12px }
+.pace p { margin: 14px 0 0; font-size: .92rem; overflow-wrap: anywhere }
+
+/* Calendar */
+.calendar { container-type: inline-size }
+.calendar-grid {
+    display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(4px, 1.3cqi, 10px);
+    text-align: center; align-items: center;
+}
+.calendar-grid small { font-size: clamp(.67rem, 3cqi, .86rem); margin-bottom: 4px }
+.calendar-grid button {
+    position: relative; height: clamp(42px, 15cqi, 66px); padding: 0 0 7px;
+    border: 0; border-radius: clamp(8px, 2.5cqi, 14px); font-size: clamp(.82rem, 3.6cqi, 1.05rem);
+}
+.calendar-grid button[aria-current="date"] { text-decoration: underline; text-underline-offset: 2px }
+.calendar-grid button[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 1px }
+.calendar-grid button:hover { box-shadow: inset 0 0 0 1px currentColor }
+.calendar-grid button:focus-visible { outline: 2px dashed var(--text); outline-offset: 1px }
+.calendar-grid button span {
+    display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 10px;
+    position: absolute; bottom: 4px; left: 0; right: 0; height: 9px;
+}
+.calendar-key { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 15px 0; color: var(--muted); font-size: .77rem }
+.calendar-key span { display: inline-flex; gap: 5px; align-items: center }
+.calendar i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.calendar i.planned { background: none; border: 1px solid currentColor }
+.calendar i.shade { width: 19px; height: 8px; border-radius: 2px; background: linear-gradient(90deg,var(--border),var(--text)) }
+.day-detail, .schedule { margin-top: 19px; border-top: 1px solid var(--border); padding-top: 17px }
+.calendar h3 { margin: 0; font-size: 1.1rem }
+.day-detail .between { flex-wrap: wrap; overflow-wrap: anywhere }
+.schedule small { display: block; margin: 6px 0 }
+.report-line {
+    display: flex; justify-content: space-between; align-items: center; width: 100%;
+    font-size: .94rem; font-weight: 520; background: transparent; padding: 12px 0; border: 0; gap: 12px;
+    border-radius: 0; text-align: left; overflow-wrap: anywhere;
+}
+.report-line + .report-line { border-top: 1px solid var(--border) }
+.report-line small { display: block; font-weight: 420 }
+.report-line b { max-width: 50%; flex-shrink: 0 }
+.calendar .schedule button { padding-inline: 0 }
+
+/* Statement preview */
+.period-picker { margin: 18px 0 12px }
+.report-dates, .report-exports { display: flex; gap: 10px }
+.report-dates label { display: grid; min-width: 0; flex: 1; gap: 5px; font-size: .84rem; color: var(--muted) }
+.report-dates input { width: 100%; font-size: 1rem; color: var(--text); min-height: 44px }
+.statement-preview { padding: 16px 18px; background: var(--surface-2); border-radius: 15px; margin-top: 16px; overflow-wrap: anywhere }
+.statement-preview .small { margin-bottom: 10px; color: var(--muted) }
+.statement-preview .between { padding: 5px 0 }
+.statement-preview .between:last-child { padding-top: 12px; margin-top: 9px; border-top: 1px solid var(--rule); font-size: 1.12rem }
+.report-exports { margin-top: 18px }
+.report-exports button { flex: 1; min-height: 46px }
+@media (max-width: 420px) {
+    .view-insights .period-picker button { padding-inline: 1px; font-size: .82rem }
+    .report-exports { gap: 5px }
+    .view-insights .report-exports button { padding-inline: 5px; font-size: .82rem }
+    .report-dates input { padding-inline: 5px }
+}
+@media (max-width: 365px) {
+    .report-dates, .report-exports { flex-direction: column }
+}
+
+.budget-item { font-size: .94rem; overflow-wrap: anywhere }
+.budget-item + .budget-item { margin-top: 20px }
+.budget-item .between { flex-wrap: wrap; gap: 2px 10px }
+.budget-track { height: 7px; border-radius: 4px; background: var(--surface-2); margin: 7px 0 }
+.budget-track > div { height: 100%; border-radius: inherit }
+.calendar-grid .bs-day { display: block; font-size: .65rem; color: inherit; margin: 0; font-weight: 400 }
+.calendar-grid button:has(.bs-day) { min-height: 54px }

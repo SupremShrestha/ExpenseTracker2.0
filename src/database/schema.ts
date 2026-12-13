@@ -1,0 +1,187 @@
+import Dexie, { type EntityTable } from 'dexie';
+
+export interface Category {
+  id: string;
+  name: string;
+  color: string | null;
+  budget: number | null; // monthly limit, null = no budget
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  dirty: 0 | 1; // 1 = has local changes not yet pushed to Supabase
+}
+
+export interface Expense {
+  wallet_id?: string | null;
+  id: string;
+  category_id: string | null;
+  amount: number;
+  note: string;
+  spent_on: string; // 'YYYY-MM-DD', local date
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  dirty: 0 | 1;
+}
+
+export interface Recurring {
+  wallet_id?: string | null;
+  id: string;
+  kind: 'expense' | 'income';
+  category_id: string | null;
+  amount: number;
+  note: string;
+  day_of_month: number; // 1-31 (clamped to the month's last day)
+  starts_on: string; // 'YYYY-MM-DD'
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  dirty: 0 | 1;
+}
+
+export interface Income {
+  wallet_id?: string | null;
+  id: string;
+  amount: number;
+  note: string;
+  received_on: string; // 'YYYY-MM-DD'
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  dirty: 0 | 1;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  target: number;
+  saved: number;
+  deadline: string | null; // 'YYYY-MM-DD'
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  dirty: 0 | 1;
+}
+
+interface SyncRecord {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  dirty: 0 | 1;
+}
+
+export interface Wallet extends SyncRecord {
+  name: string;
+  opening_cents: number;
+}
+
+export interface Transfer extends SyncRecord {
+  from_wallet_id: string | null;
+  to_wallet_id: string | null;
+  amount_cents: number;
+  transferred_on: string;
+}
+
+export interface Subscription extends SyncRecord {
+  name: string;
+  amount_cents: number;
+  interval_months: 1 | 3 | 12;
+  first_due: string;
+  paused: boolean;
+  wallet_id: string | null;
+}
+
+export type AccountDb = Dexie & {
+  subscriptions: EntityTable<Subscription, 'id'>;
+  wallets: EntityTable<Wallet, 'id'>;
+  transfers: EntityTable<Transfer, 'id'>;
+  expenses: EntityTable<Expense, 'id'>;
+  categories: EntityTable<Category, 'id'>;
+  recurring: EntityTable<Recurring, 'id'>;
+  income: EntityTable<Income, 'id'>;
+  goals: EntityTable<Goal, 'id'>;
+  meta: EntityTable<{ key: string; value: string }, 'key'>;
+};
+
+function createDb(name: string) {
+  const db = new Dexie(name) as AccountDb;
+  db.version(1).stores({
+    expenses: 'id, spent_on, category_id, updated_at, dirty',
+    categories: 'id, updated_at, dirty',
+    meta: 'key',
+  });
+
+  db.version(2).stores({
+    expenses: 'id, spent_on, category_id, updated_at, dirty',
+    categories: 'id, updated_at, dirty',
+    recurring: 'id, category_id, updated_at, dirty',
+    meta: 'key',
+  });
+
+  db.version(3).stores({
+    expenses: 'id, spent_on, category_id, updated_at, dirty',
+    categories: 'id, updated_at, dirty',
+    recurring: 'id, category_id, updated_at, dirty',
+    income: 'id, received_on, updated_at, dirty',
+    goals: 'id, updated_at, dirty',
+    meta: 'key',
+  });
+
+  // v4: recurring rules can now be income. Existing rules are expenses.
+  db.version(4)
+    .stores({
+      expenses: 'id, spent_on, category_id, updated_at, dirty',
+      categories: 'id, updated_at, dirty',
+      recurring: 'id, category_id, updated_at, dirty',
+      income: 'id, received_on, updated_at, dirty',
+      goals: 'id, updated_at, dirty',
+      meta: 'key',
+    })
+    .upgrade(async (tx) => {
+      await tx
+        .table('recurring')
+        .toCollection()
+        .modify((r: any) => {
+          if (!r.kind) r.kind = 'expense';
+        });
+    });
+
+  // A missing or null wallet_id means Main. Existing queued writes need no rewrite.
+  db.version(5).stores({
+    wallets: 'id, updated_at, dirty',
+    transfers: 'id, transferred_on, updated_at, dirty',
+    expenses: 'id, spent_on, category_id, updated_at, dirty, wallet_id',
+    income: 'id, received_on, updated_at, dirty, wallet_id',
+    recurring: 'id, category_id, updated_at, dirty, wallet_id',
+  });
+
+  db.version(6).stores({
+    subscriptions: 'id, wallet_id, updated_at, dirty',
+  });
+  return db;
+}
+
+// Keep the original database in place for its recorded owner, including
+// unsynced rows. Other accounts never read or clear its finance tables.
+export async function openAccountDb(userId: string): Promise<AccountDb> {
+  if (!userId) throw new Error('Missing account ID.');
+  const legacy = createDb('expense-tracker');
+  try {
+    const owner = await legacy.meta.get('user_id');
+    if (owner?.value === userId) return legacy;
+  } catch (error) {
+    legacy.close();
+    throw error;
+  }
+  legacy.close();
+
+  const db = createDb(`expense-tracker:${userId}`);
+  try {
+    await db.open();
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}

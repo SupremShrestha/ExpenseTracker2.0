@@ -7,8 +7,12 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Expenses:** Record an amount, date, note, and category. Add, edit, or delete entries from Home or Activity.
 - **Income and savings:** Log income by date and source. Home summarizes monthly income, spending, saved amount, and savings rate.
 - **Categories and budgets:** Create and color categories, set monthly limits, and review budget progress.
-- **Activity:** Browse a month or all months; search notes and filter by category and amount range.
-- **Insights:** View spending by category and day, monthly budget progress, and yearly totals and trends.
+- **Activity** combines spending and income in a dated history. Search notes, income sources and categories, or filter by type, month, wallet and amount.
+- **Wallets** track balances for cash, bank accounts and other payment methods. Record transfers without changing income, spending or savings rates.
+- **Subscriptions** track monthly, quarterly and yearly renewals, annual costs and average monthly costs. Export upcoming renewals to a calendar app.
+- **Notifications** show category budget milestones and upcoming payments in Khata, with optional device alerts.
+- **Nepal preferences** include rupee formatting, Bikram Sambat dates and Nepali numeral entry.
+- **Insights** compares spending across months, tracks budgets, shows a financial calendar and exports PDF and Excel statements.
 - **Recurring items:** Schedule monthly expense or income entries. When a due date has passed, the app creates any missing entries after a successful sync. A day later than the month's final day is clamped to that final day. Editing a rule affects future entries; deleting a rule stops future entries.
 - **Savings goals:** Set a target, optional deadline, and current saved amount; add or withdraw saved money.
 - **Offline access:** Existing local data remains available without a network connection. Changes are queued locally and synchronized when the app is online again.
@@ -16,7 +20,18 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Backup and restore:** Download or restore a full JSON backup, or export/import expenses as CSV.
 - **Appearance and installability:** System, light, and dark themes; installable PWA with cached app assets and automatic updates.
 
-Amounts use the browser's locale for number formatting. The app does not currently have a currency setting.
+Transaction calculations use integer cents. The original expense and income tables keep decimal amounts for compatibility with existing clients and backups. The browser locale controls number formatting by default. Settings includes an optional NPR display for this device.
+
+## Roadmap
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| 1 | Feature folders, shared components and automated tests | Implemented |
+| 2 | Unified transactions, integer-cent calculations and migrations | Implemented |
+| 3 | Wallets, balances and transfers | Implemented alongside Phase 2 |
+| 4 | Mobile keypad, gestures, quick entry and undo | Implemented |
+| 5 | Smarter insights, financial calendar and downloadable reports | Implemented |
+| 6 | Notifications, subscriptions and Nepal-specific features | Implemented |
 
 ## Technology
 
@@ -30,7 +45,7 @@ Amounts use the browser's locale for number formatting. The app does not current
 
 ## Requirements
 
-- Node.js and npm versions supported by the Vite version in `package.json`
+- Node.js 22.12+ and npm. CI runs on Node.js 22.
 - A Supabase project for sign-in and cloud synchronization
 
 ## Run locally
@@ -62,7 +77,7 @@ Amounts use the browser's locale for number formatting. The app does not current
 
 ## Supabase setup
 
-The app expects five tables in the `public` schema: `categories`, `expenses`, `recurring`, `income`, and `goals`. Each row belongs to one authenticated user through `user_id`. The app sends inserts without `user_id`, so the column must default to `auth.uid()`. Enable row-level security (RLS) and apply an owner policy to every table.
+The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
 
 For a new Supabase project, open **SQL Editor** and run the following schema and policies. If you already created tables, check that they contain the same columns and types before applying policies; `CREATE TABLE IF NOT EXISTS` does not alter an existing table.
 
@@ -165,6 +180,16 @@ create policy "Users can access own goals" on public.goals
 
 The client uses UUID IDs and `updated_at` timestamps to synchronize rows. Deletes are soft deletes: the app sets `deleted_at` and syncs that timestamp, so records are retained in Postgres. Category references are intentionally not foreign keys; removing a category makes its existing expenses and recurring rules uncategorized.
 
+### Wallet migration
+
+Run [202612130001_wallets.sql](supabase/migrations/202612130001_wallets.sql) in the Supabase SQL Editor after the base schema. This applies to new and existing projects. It adds two tables with owner policies and a nullable `wallet_id` on expenses, income and recurring rules. It preserves existing rows. The built-in Main wallet is represented by a missing or null wallet ID.
+
+The browser automatically upgrades local storage to version 6. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
+
+### Subscriptions migration
+
+After the wallet migration, run [202612130002_subscriptions.sql](supabase/migrations/202612130002_subscriptions.sql) once in the Supabase SQL Editor. It adds the subscriptions table, owner policies and a sync index. Until this table exists, subscriptions stay on the current device and other tables continue syncing. Select the sync indicator after applying the migration. Keep the browser data or a JSON backup until the changes sync.
+
 ### Authentication settings
 
 In the Supabase dashboard:
@@ -177,13 +202,40 @@ In the Supabase dashboard:
 
 After signing in, use the bottom navigation:
 
-- **Home:** Change the displayed month, see total expenses grouped by category, review recent expenses, and add income. Select **Add expense** to record spending, or **View income** to edit a payment. Use the arrows on Daily spending to browse seven-day periods within the month. Select a bar to see a single day’s amount and select it again to return to the seven-day total.
-- **Activity:** Search and filter expenses for the selected month, or switch to all months. The list shows up to 200 matching rows at a time. Select an expense to edit or delete it.
-- **Insights:** Review category and daily charts, budget progress, and yearly summaries. Set budgets under **Settings → Categories**.
-- **Plan:** Create and update savings goals and monthly recurring expense or income rules.
+- **Home:** Change the displayed month, see total expenses grouped by category, review recent transactions, and add income. Select **Add expense** to record spending, or **View income** to edit a payment. Use the arrows on Daily spending to browse seven-day periods within the month. Select a bar to see a single day’s amount and select it again to return to the seven-day total.
+- **Wallets** appear on Home. Choose **+ Wallet** to enter a name and an opening balance, or select a custom wallet to edit it. Main starts at zero and includes all previous entries. Balances include all recorded dates regardless of the month shown. Use **Transfer** to move money and **Transfers** to review or reverse it. Move linked entries, subscriptions and recurring rules and remove linked transfers before deleting a wallet.
+- **Activity** shows income, expenses and net change for the selected month or all months. Select any row to edit or delete it. The list displays the newest 200 matches. Totals include every match. Selecting a wallet also sets the default wallet for new entries from Activity.
+- **Insights** includes Summary, Calendar and Reports. Set monthly budgets under **Settings → Categories**.
+- **Plan** manages subscriptions, savings goals and monthly recurring expense or income rules.
 - **Settings:** Change the theme, manage categories and their budgets, back up or restore data, and sign out.
 
-The sync indicator in the top bar shows **Synced**, **Syncing**, **Offline**, or **Sync error**. Opening the app, reconnecting, or selecting the indicator checks the full account history for late uploads from offline devices. Routine background checks only fetch recent changes. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
+The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes** or **Sync error**. Opening the app, reconnecting, or selecting the indicator checks the full account history for late uploads from offline devices. Routine background checks only fetch recent changes. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
+
+### Subscriptions, alerts and Nepal preferences
+
+- Select **Plan → + Subscription** and enter the service, bill amount, cycle, first renewal and optional wallet. Choose an existing subscription to edit, pause, resume or delete tracking. Pausing affects Khata only. The next renewal uses the original billing day whenever possible. Active plans contribute 12, 4 or 1 bills to the annual estimate for monthly, quarterly or yearly billing respectively.
+- Subscriptions are reminders. They appear in **Insights → Calendar** without changing spending, reports or wallet balances. Record the expense separately or use a recurring expense for monthly payments. A recurring rule and a subscription produce independent reminders.
+- The **bell** displays the highest reached milestone for each category budget (80% or 100%) using spending through today. It also shows the next three days of renewals and unposted recurring entries, including today. Reading a reminder clears it for that occurrence or monthly milestone on this device.
+- **Settings → Notifications** optionally enables device notifications while Khata is open or when you return. Names and amounts stay inside the app. Delivery depends on browser support and permission. There is no background push service.
+- For reminders when Khata is closed, use **Plan → Download renewal calendar** and import the `.ics` file into a calendar app. The file contains service names and renewals for the next 12 months at 9 AM local time, with a reminder three days ahead. Calendar apps may apply their own notification settings. The import is a snapshot. Later edits, pauses and deletions in Khata do not update it.
+- **Settings → Nepal** controls rupee formatting and secondary Bikram Sambat dates on this device. The calendar shows the Gregorian day above the BS day. Select a day for its full BS date when supported by the converter. Billing cycles, stored dates and exports continue to use Gregorian dates. Changing the number display does not convert balances.
+- **Quick entry** accepts `रु २५० चिया`, `Rs 250 tea` and `NPR 250 tea`. **Home → + Wallet** includes eSewa and Khalti name shortcuts for manual tracking.
+
+### Insights and statements
+
+- **Summary** compares spending through today with the same dates in the previous month, stopping at that month's last day. Past months use complete months. The month-end estimate multiplies the daily average so far by the number of days in the month. Days without recorded spending count toward the average. This estimate does not model future payments.
+- **Calendar** shows daily spending by shade. Select a day for its income, spending, net change, transfers and scheduled entries. Create monthly rules in **Plan** to see upcoming payments. A rule due on the 31st falls on the last day of a shorter month.
+- **Reports** defaults to the selected month. Choose a week (Sunday through Saturday), year or custom range to change the preview. Both endpoints are included. Statements use every recorded entry across all wallets for those dates, including future-dated records. Unposted scheduled entries are excluded. Transfers appear separately and never change income or spending.
+- **Download PDF** creates a printable statement. The browser renders cells with characters outside ASCII using device fonts, so those cells are images in the PDF. **Download Excel** creates a workbook with Summary, Transactions and Transfers sheets, including numeric amounts and filterable rows. Both downloads are generated on the device using the locally available data. Sync first to include recent edits from other devices.
+
+### Mobile entry and shortcuts
+
+- Open **Add expense** or **Add income**. Touch devices up to 840 pixels wide start with the number pad. Use the nine-dot control to switch between the pad and your keyboard.
+- Choose **Quick entry** and type an amount followed by a description, such as `250 coffee`. Khata suggests an existing expense category from its name or common keywords when there is a single match. Select a different category or tap the selected one to clear it. Confirm the entry to save it.
+- In Recent activity or Activity, swipe right to edit or swipe left to reveal **Delete**. Tap **Undo** within ten seconds of deleting an expense or income to restore the same entry. The undo action is available in the current session.
+- Long-press a row or open it and select **Duplicate**. The copy starts with today’s date. Review it and save to create a separate entry.
+- Swipe the month heading to change months. The arrow buttons also work.
+- On supported installed PWAs, use the app icon shortcuts to open an expense or income draft directly.
 
 ## Backup and import formats
 
@@ -191,17 +243,18 @@ Use **Settings → Backup & restore** before clearing browser data or moving to 
 
 ### Full JSON backup
 
-The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, and savings goals. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
+The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers and subscriptions. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
 
 ### Expense CSV
 
-CSV is for expenses only; it does not include income, goals, budgets, or recurring rules. The exported header is:
+Expense CSV files require `date` and `amount`. The optional fields are `category`, `note` and `wallet`. The export includes a wallet column when any expense uses a custom wallet.
 
 ```csv
-date,amount,category,note
+date,amount,category,note,wallet
+2026-12-01,12.50,Transport,Bus,Cash
 ```
 
-Dates use `YYYY-MM-DD`. Import requires `date` and `amount`; `category` and `note` are optional. Amounts use a decimal point. Quote amounts containing thousands separators, such as `"1,250.50"`. Rows with invalid dates or amounts are skipped. Unknown category names are created during import. Re-importing identical entries skips duplicates.
+Use `YYYY-MM-DD` dates and decimal points for amounts. Quote amounts containing thousands separators, such as `"1,250.50"`. Invalid dates and amounts are skipped. Import creates unknown categories and wallets. New wallets start at zero. Missing wallet names use Main. Duplicate detection includes the wallet. Use JSON to preserve opening balances, transfers and other record types.
 
 ## Commands
 
@@ -212,38 +265,57 @@ Dates use `YYYY-MM-DD`. Import requires `date` and `amount`; `category` and `not
 | `npm run preview` | Serve the production build locally for a preview. |
 | `npm test` | Run local regression tests with Node.js 22.6+ (no Supabase account required). |
 | `npm run lint` | Run Oxlint. |
+| `npm run check` | Run lint, Node tests, TypeScript checks and the production build. |
+| `npm run test:e2e` | Run Playwright at desktop and phone sizes. |
 
 The PWA service worker is generated as part of the production build. Deploy the contents of `dist/` to a static host configured to serve `index.html` for app routes. Use HTTPS in production so browsers can install the PWA and run its service worker.
 
 The sign-in screen loads first. Account data and navigation load once the app identifies the account. Charts, Plan, and Settings load on demand. The service worker precaches these files for offline use, so the first installation still downloads the full app.
 
+## Testing changes
+
+Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, statement totals, validation and backup restores.
+
+Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. On a machine with Google Chrome installed, you can use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead.
+
+Playwright starts Vite on `127.0.0.1:4179` with local test values for Supabase. It visits the real sign-in screens and uses a separate test page to exercise the account UI with cloud sync disabled. Each test has a fresh browser profile. The test page stays out of the production build.
+
+GitHub Actions runs both suites on pull requests and pushes to `main`.
+
 ## Project structure
 
 ```text
 src/
-  App.tsx              Authentication gate
-  Account.tsx          Account storage and sync lifecycle
-  Shell.tsx            Main navigation, sync status, and expense dialog
-  Home.tsx             Monthly summary and recent expenses
-  Activity.tsx         Expense history, search, and filters
-  expenses.ts          Indexed expense reads, filtering, and totals
-  Insights.tsx         Budget, charts, and yearly view
-  Plan.tsx             Recurring rules and savings goals
-  Settings.tsx         Theme, categories, backup, and account settings
-  db.ts                IndexedDB schema and data operations
-  useData.ts           Reactive local data hooks
-  sync.ts              Supabase push/pull synchronization
-  recurringLogic.ts    Monthly recurring entry generation
-  DataTools.tsx        JSON backup and CSV import/export
-  supabase.ts          Supabase client configuration
-  useAuth.ts           Session and offline account handling
-vite.config.ts         Vite and PWA configuration
+  main.tsx               Browser entry point
+  app/                   Authentication gate, account lifecycle, navigation and shell
+  features/
+    auth/                Login, recovery and offline account selection
+    dashboard/           Overview and weekly spending chart
+    transactions/        Expenses, income, activity filters and lists
+    insights/            Spending comparisons, budgets, charts, calendar and reports
+    planning/            Subscriptions, recurring rules and savings goals
+    notifications/       Budget and renewal alerts, read state and device delivery
+    settings/            Preferences, category management and backup controls
+    wallets/             Wallet balances, transfers and wallet selection
+  domain/                Transaction model and integer-cent money calculations
+  components/            Shared form controls, dialogs, navigation and branding
+  hooks/                 Reactive reads, database context, save state and themes
+  database/              IndexedDB schema, migrations, queries, writes and wallet balances
+  services/              Supabase sync, recurring entries and CSV/JSON backups
+    reports/             On-device PDF and Excel generation
+  utils/                 Local dates, formatting and validation
+  styles/                App styles and theme variables
+tests/                   Node regression tests and browser workflows
+vite.config.ts           Vite and PWA configuration
+playwright.config.ts     Browser profiles and isolated test server
 ```
+
+Keep screen-specific code in its feature folder. For reactive reads, add a query in `database/queries.ts` and expose it through `hooks/useData.ts`. Use `database/writes.ts` for edits from forms so timestamps, pending changes and soft deletes stay consistent. Keep file dialogs in Settings and format handling in `services/backup/`.
 
 ## Troubleshooting
 
 - **The app does not start or Supabase reports a missing URL/key:** Check that `.env.local` is in the repository root, both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set, and restart Vite.
-- **The sync indicator shows an error:** Check the displayed error, confirm the five tables and column names match the SQL above, and make sure RLS is enabled with the owner policies and authenticated grants.
+- **The sync indicator shows an error:** Check the displayed error, confirm tables and column names match the base schema and both migrations, and make sure RLS is enabled with the owner policies and authenticated grants.
 - **Sign-up says email confirmation is enabled:** Confirm the new account from its email, or change the Supabase Email provider setting to disable confirmations.
 - **Google sign-in or password reset returns to an error page:** Check the Supabase redirect allow list and provider callback configuration.
 - **Changes stay offline:** Local changes remain on the current browser profile until it can reach Supabase. Reconnect and reopen the app or select the sync indicator. Back up data before clearing site storage; IndexedDB is stored by the browser per site.

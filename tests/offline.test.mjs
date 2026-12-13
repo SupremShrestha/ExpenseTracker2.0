@@ -3,12 +3,13 @@ import Dexie from "dexie";
 import { createClient } from "@supabase/supabase-js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-    openAccountDb, addExpense, addRecurring, deleteExpense, today,
-} from "../src/db.ts";
-import { generateRecurring } from "../src/recurringLogic.ts";
-import { getStatus, startSync, subscribeStatus, syncOnce } from "../src/sync.ts";
-import { saveOnce } from "../src/useSave.ts";
+import { openAccountDb } from "../src/database/schema.ts";
+import { saveWallet, addTransfer } from "../src/database/wallets.ts";
+import { addExpense, addRecurring, deleteExpense } from "../src/database/writes.ts";
+import { today } from "../src/utils/dates.ts";
+import { generateRecurring } from "../src/services/recurringLogic.ts";
+import { getStatus, startSync, subscribeStatus, syncOnce } from "../src/services/sync/sync.ts";
+import { saveOnce } from "../src/hooks/useSave.ts";
 
 async function open(t, user = crypto.randomUUID()) {
     const db = await openAccountDb(user);
@@ -208,4 +209,90 @@ test("offline edits upload on reconnect and stopped sync ignores later events", 
         else delete navigator.onLine;
     }
     assert.equal(getStatus(), "idle");
+});
+
+test("upgrading a v3 account preserves pending recurring expenses and their IDs", async t => {
+    const user = crypto.randomUUID();
+    const legacy = new Dexie(`expense-tracker:${user}`);
+    legacy.version(3).stores({
+        expenses: "id, spent_on, category_id, updated_at, dirty",
+        categories: "id, updated_at, dirty",
+        recurring: "id, category_id, updated_at, dirty",
+        income: "id, received_on, updated_at, dirty",
+        goals: "id, updated_at, dirty",
+        meta: "key",
+    });
+    const rule = {
+        id: crypto.randomUUID(), dirty: 1, amount: 35, category_id: null,
+        day_of_month: 31, starts_on: "2024-01-31", note: "Internet",
+    };
+    await legacy.table("recurring").add(rule);
+    legacy.close();
+
+    const db = await open(t, user);
+    assert.equal(db.verno, 6);
+    assert.deepEqual(await db.recurring.toArray(), [{ ...rule, kind: "expense" }]);
+});
+
+test("pre-migration sync uploads Main entries and retries queued wallets after migration", async t => {
+    const db = await open(t);
+    const cash = await saveWallet(db, "Cash", 200);
+    await addExpense(db, { amount: 1 });
+    await addExpense(db, { amount: 2, wallet_id: cash });
+    await addTransfer(db, {
+        from_wallet_id: null, to_wallet_id: cash, amount_cents: 69, transferred_on: today(),
+    });
+    let migrated = false;
+    const uploads = [];
+    const sync = context(db, "owner", async (url, options) => {
+        const table = new URL(url).pathname.split("/").pop();
+        if (!migrated && table === "wallets")
+            return Response.json({ code: "PGRST205", message: "Missing wallets" }, { status: 404 });
+        if (options.method === "POST") {
+            for (const row of JSON.parse(options.body)) uploads.push({ table, row });
+            return new Response(null, { status: 201 });
+        }
+        return Response.json([]);
+    });
+    assert.equal(await syncOnce(sync), true);
+    assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].row.amount, 1);
+    assert.ok(!("wallet_id" in uploads[0].row));
+    assert.equal(await db.expenses.where("dirty").equals(1).count(), 1);
+    migrated = true;
+    assert.equal(await syncOnce(sync), false);
+    assert.deepEqual(uploads.map(u => u.table), ["expenses", "wallets", "transfers", "expenses"]);
+    assert.equal(uploads[3].row.wallet_id, cash);
+    assert.equal(uploads[1].row.opening_cents, 200);
+    assert.equal(uploads[2].row.amount_cents, 69);
+    assert.equal(await db.expenses.where("dirty").equals(1).count(), 0);
+});
+
+test("missing subscriptions migration leaves payments queued while other data syncs", async t => {
+    const { saveSubscription } = await import("../src/database/subscriptions.ts");
+    const db = await open(t);
+    const id = await saveSubscription(db, {
+        name: "Music", amount_cents: 950, interval_months: 12, first_due: "2026-04-14",
+        paused: false, wallet_id: null,
+    });
+    await addExpense(db, { amount: 10 });
+    let migrated = false;
+    const uploaded = [];
+    const sync = context(db, "owner", async (url, options) => {
+        const table = new URL(url).pathname.split("/").pop();
+        if (table === "subscriptions" && !migrated)
+            return Response.json({ code: "PGRST205", message: "missing table" }, { status: 404 });
+        if (options.method === "POST") {
+            uploaded.push(table);
+            return new Response(null, { status: 201 });
+        }
+        return Response.json([]);
+    });
+    assert.equal(await syncOnce(sync), true);
+    assert.deepEqual(uploaded, ["expenses"]);
+    assert.equal((await db.subscriptions.get(id)).dirty, 1);
+    migrated = true;
+    assert.equal(await syncOnce(sync), false);
+    assert.deepEqual(uploaded, ["expenses", "subscriptions"]);
+    assert.equal((await db.subscriptions.get(id)).dirty, 0);
 });
