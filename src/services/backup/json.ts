@@ -1,3 +1,4 @@
+import { validWish } from "../../database/wishlist.ts";
 import { validSubscription } from "../../database/subscriptions.ts";
 import { MAX_CENTS } from "../../domain/money.ts";
 import type { Table } from "dexie";
@@ -20,6 +21,12 @@ const backupSets = (db: AccountDb): SetDef[] => [
         valid: r => isStr(r.name) && !!r.name.trim() && r.name.trim().toLowerCase() !== "main"
             && Number.isSafeInteger(r.opening_cents) && Math.abs(r.opening_cents) <= MAX_CENTS,
         fix: r => r,
+    },
+    {
+        key: "wishlist",
+        table: db.wishlist as unknown as Table<any, string>,
+        valid: validWish,
+        fix: r => ({ ...r, wallet_id: r.wallet_id ?? null }),
     },
     {
         key: "subscriptions",

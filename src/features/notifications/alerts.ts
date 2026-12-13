@@ -38,7 +38,9 @@ export async function readAlerts(db: AccountDb, today: string) {
             if (row.date > until) continue;
             alerts.push({
                 id: `due:${row.date}:${row.id}`, title: row.note || row.category, amount: row.amountCents,
-                due: row.date, label: row.renewal ? "Subscription" : row.kind === "income" ? "Expected income" : "Recurring expense",
+                due: row.date, label: row.source === "recurring"
+                    ? row.kind === "income" ? "Expected income" : "Recurring expense"
+                    : row.category,
             });
         }
     }

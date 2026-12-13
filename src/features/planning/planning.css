@@ -1,0 +1,90 @@
+.view-plan { max-width: 800px; overflow-wrap: anywhere }
+.plan-tabs {
+    display: grid; grid-template-columns: 1fr 1fr 1.45fr 1.15fr; gap: 3px; padding: 4px;
+    border-radius: 15px; border: 1px solid var(--border); background: var(--surface-2);
+}
+.plan-tabs button {
+    border: 0; background: transparent; color: var(--muted); border-radius: 11px;
+    font-size: clamp(.74rem, 3.15vw, .92rem); padding: 12px 0;
+}
+.plan-tabs button[aria-pressed=true] { color: var(--surface); background: var(--text) }
+.wish-heading { margin: 24px 0 14px }
+.wish-heading h2 { font-size: 1.4rem }
+.wish-summary, .wish-empty {
+    background: #141414; border: 1px solid #303030; border-radius: 23px;
+    color: #c8c8c8; padding: clamp(20px, 4vw, 32px); font-size: .88rem;
+}
+.wish-empty { text-align: center; padding-block: 46px }
+.wish-empty h3 { margin: 16px 0 6px; color: white; font-size: 1.45rem }
+.wish-empty p { max-width: 310px; margin: auto }
+.wish-summary {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px;
+    background-image: repeating-linear-gradient(-55deg, transparent 0 6px, #ffffff06 6px 7px);
+}
+.wish-summary strong {
+    display: block; font-size: clamp(1.9rem, 8vw, 3.4rem); letter-spacing: -.055em;
+    font-weight: 600; line-height: 1.15; color: white; margin-top: 5px;
+}
+.wish-ring { width: clamp(68px, 16vw, 92px); aspect-ratio: 1; border-radius: 50%; padding: 7px; align-self: center }
+.wish-ring b { display: grid; place-items: center; height: 100%; border-radius: 50%; background: #141414; color: white }
+.wish-totals { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid #ffffff40 }
+.wish-totals b { display: block; font-size: 1.16rem; color: #fff; font-weight: 540 }
+.wish-totals span:last-child { text-align: right }
+.wish-tools { display: flex; align-items: center; justify-content: flex-end; gap: 22px; min-height: 50px }
+.wish-tools button { min-height: 40px }
+.wish-list { display: grid; gap: 14px }
+.wish-list article { padding: clamp(16px, 3vw, 24px); border-radius: 20px; background: var(--surface); border: 1px solid var(--border) }
+.wish-list article.drop { outline: 2px solid var(--text) }
+.wish-top { display: flex; align-items: center; gap: 14px }
+.wish-top > div:nth-child(2) { flex: 1; min-width: 0 }
+.wish-top h3 { margin: 2px 0 4px }
+.wish-top small { display: block }
+.wish-top .ghost { min-height: 40px }
+.wish-photo {
+    width: clamp(60px, 15vw, 82px); aspect-ratio: 1; border-radius: 15px; flex: none; object-fit: contain;
+    display: grid; place-items: center; font-size: 1.8rem; font-weight: 550; background: var(--surface-2);
+}
+.wish-top input { width: 24px; height: 24px; accent-color: var(--text) }
+.wish-list progress { appearance: none; display: block; width: 100%; height: 6px; margin: 18px 0 8px; border: none; border-radius: 6px; background: var(--surface-2) }
+.wish-list progress::-webkit-progress-bar { background: transparent }
+.wish-list progress::-webkit-progress-value { border-radius: 6px; background: var(--text) }
+.wish-list progress::-moz-progress-bar { background: var(--text); border-radius: 6px }
+.wish-actions { display: flex; justify-content: end; gap: 10px; flex-wrap: wrap }
+.wish-actions button { min-height: 42px }
+.wish-order { display: flex; gap: 5px }
+.wish-order button { padding: 0; height: 40px; width: 38px; font-size: 1.15rem }
+.wish-order .grip { touch-action: none; cursor: grab }
+.wish-details { border: 0; border-radius: 0; padding: 0; margin: 8px 0 14px; font-size: .86rem }
+.wish-details summary { font-weight: 500; color: var(--muted); min-height: 38px }
+.wish-details a { color: inherit }
+.wish-details .between { margin-top: 7px }
+.wish-record { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border) }
+.wish-record .wish-top > div:last-child { text-align: right; max-width: 42% }
+.wish-sheet { overflow-wrap: anywhere }
+.wish-sheet label:not(.check-line) { display: grid; gap: 6px; min-width: 0; font-size: .87rem }
+.wish-sheet input:not([type=checkbox]), .wish-sheet textarea, .wish-sheet select { width: 100%; font-size: 1rem }
+.wish-sheet textarea { resize: vertical }
+.wish-sheet .sheet-actions { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 6px 0 8px var(--surface) }
+.photo-picker { display: flex; align-items: center; gap: 14px; flex-wrap: wrap }
+.photo-picker img { width: 56px; height: 56px; object-fit: contain; border-radius: 12px }
+.photo-input { position: relative; padding: 9px 13px; border: 1px dashed var(--rule); border-radius: 12px }
+.photo-input input { position: absolute; inset: 0; opacity: 0; cursor: pointer }
+.photo-input:focus-within { outline: 2px solid var(--text) }
+.purchase-math { background: var(--surface-2); border-radius: 16px; padding: 14px; font-size: .88rem }
+.purchase-math div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0 }
+.purchase-math b { max-width: 55%; text-align: right }
+.purchase-math div:last-child { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; font-size: 1rem }
+.saving-pace small { display: block; margin-top: 4px }
+@media (max-width: 460px) {
+    .wish-actions button { flex: auto; padding-inline: 8px; font-size: .85rem }
+    .wish-top { gap: 9px; flex-wrap: wrap }
+    .wish-top h3 { font-size: 1.1rem }
+    .wish-order { flex: 0 0 100%; justify-content: end }
+    .wish-sheet .entry-fields input, .wish-sheet .entry-fields select { padding-inline: 6px }
+    .wish-totals b { font-size: 1.03rem }
+}
+@media (max-width: 360px) {
+    .plan-tabs { grid-template-columns: 1fr 1fr }
+}
+
+.goal-summary { margin-block: 18px }

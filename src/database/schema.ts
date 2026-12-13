@@ -92,7 +92,23 @@ export interface Subscription extends SyncRecord {
   wallet_id: string | null;
 }
 
+export interface Wish extends SyncRecord {
+  name: string;
+  price_cents: number;
+  saved_cents: number;
+  priority: 'Essential' | 'Want' | 'Luxury';
+  target_on: string | null;
+  wallet_id: string | null;
+  note: string;
+  link: string;
+  photo: string;
+  price_log: string;
+  position: number;
+  cooling: boolean;
+}
+
 export type AccountDb = Dexie & {
+  wishlist: EntityTable<Wish, 'id'>;
   subscriptions: EntityTable<Subscription, 'id'>;
   wallets: EntityTable<Wallet, 'id'>;
   transfers: EntityTable<Transfer, 'id'>;
@@ -158,6 +174,9 @@ function createDb(name: string) {
 
   db.version(6).stores({
     subscriptions: 'id, wallet_id, updated_at, dirty',
+  });
+  db.version(7).stores({
+    wishlist: 'id, wallet_id, target_on, position, updated_at, dirty',
   });
   return db;
 }

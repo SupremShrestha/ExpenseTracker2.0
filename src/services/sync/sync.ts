@@ -25,6 +25,12 @@ export const getError = () => lastError;
 // Order matters: categories first, because expenses and recurring rules reference them.
 const tablesFor = (db: AccountDb) => [
     {
+        name: 'wishlist',
+        table: db.wishlist as unknown as Table<any, string>,
+        cols: ['id', 'name', 'price_cents', 'saved_cents', 'priority', 'target_on', 'wallet_id', 'note',
+            'link', 'photo', 'price_log', 'position', 'cooling', 'created_at', 'updated_at', 'deleted_at'],
+    },
+    {
         name: 'subscriptions',
         table: db.subscriptions as unknown as Table<any, string>,
         cols: ['id', 'name', 'amount_cents', 'interval_months', 'first_due', 'paused', 'wallet_id',
@@ -84,8 +90,9 @@ async function push({ db, client, userId, signal }: SyncContext, t: Cfg, legacy:
     // Never mark a wallet assignment synced if the remote cannot store it.
     const dirty = legacy ? queued.filter(row => row.wallet_id == null) : queued;
     const columns = legacy ? t.cols.filter(col => col !== 'wallet_id') : t.cols;
-    for (let i = 0; i < dirty.length; i += 200) {
-        const chunk = dirty.slice(i, i + 200);
+    const batch = t.name === "wishlist" ? 10 : 200; // Wishlist rows may include thumbnails.
+    for (let i = 0; i < dirty.length; i += batch) {
+        const chunk = dirty.slice(i, i + batch);
         signal.throwIfAborted();
         const payload = chunk.map((r) => ({
             ...Object.fromEntries(columns.map((c) => [c, r[c] ?? null])),
@@ -136,39 +143,29 @@ async function pull({ db, client, userId, signal }: SyncContext, t: Cfg, full: b
     }
 }
 
-export async function syncOnce(context: SyncContext, full = false) {
-    const [subscriptions, wallets, transfers, ...base] = tablesFor(context.db);
-    // A deployment can precede the SQL migration. Only a missing relation
-    // permits legacy mode. Network and permission errors must still surface.
-    let legacy = false;
-    try {
-        await pull(context, wallets, full);
-    } catch (err) {
-        const code = err && typeof err === "object" && "code" in err ? err.code : undefined;
-        if (code !== "PGRST205" && code !== "42P01") throw err;
-        legacy = true;
-    }
+// Probe optional migrations separately. Only a missing table means local-only mode.
+async function syncOptional(context: SyncContext, table: Cfg, key: string, full: boolean, enabled = true) {
     const { db } = context;
-    const status = legacy ? "unavailable" : "enabled";
-    if ((await db.meta.get("wallet-sync"))?.value !== status)
-        await db.meta.put({ key: "wallet-sync", value: status });
-
-    if (!legacy) await push(context, wallets, false);
-    // Probe independently so an older project can continue syncing the other tables.
-    let supportsSubscriptions = !legacy;
-    if (!legacy) {
+    if (enabled) {
         try {
-            await pull(context, subscriptions, full);
+            await pull(context, table, full);
         } catch (err) {
             const code = err && typeof err === "object" && "code" in err ? err.code : undefined;
             if (code !== "PGRST205" && code !== "42P01") throw err;
-            supportsSubscriptions = false;
+            enabled = false;
         }
     }
-    const state = supportsSubscriptions ? "enabled" : "unavailable";
-    if ((await db.meta.get("subscription-sync"))?.value !== state)
-        await db.meta.put({ key: "subscription-sync", value: state });
-    if (supportsSubscriptions) await push(context, subscriptions, false);
+    const value = enabled ? "enabled" : "unavailable";
+    if ((await db.meta.get(key))?.value !== value) await db.meta.put({ key, value });
+    if (enabled) await push(context, table, false);
+    return enabled;
+}
+
+export async function syncOnce(context: SyncContext, full = false) {
+    const { db } = context;
+    const [wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
+    const legacy = !await syncOptional(context, wallets, "wallet-sync", full);
+    const supportsSubscriptions = await syncOptional(context, subscriptions, "subscription-sync", full, !legacy);
     const tables = legacy ? base : [transfers, ...base];
     for (const t of tables) await push(context, t, legacy);
     for (const t of tables) await pull(context, t, full);
@@ -179,6 +176,9 @@ export async function syncOnce(context: SyncContext, full = false) {
             if (t.name === 'income' || t.name === 'expenses') await push(context, t, legacy);
         }
     }
+    // Pull the expenses before showing newly synced purchases.
+    const supportsWishlist = await syncOptional(context, wishlist, "wishlist-sync", full, !legacy);
+    if (!supportsWishlist && await db.wishlist.where("dirty").equals(1).count()) return true;
     if (!supportsSubscriptions && await db.subscriptions.where("dirty").equals(1).count()) return true;
     return legacy && (await db.wallets.where("dirty").equals(1).count() > 0
         || await db.transfers.where("dirty").equals(1).count() > 0

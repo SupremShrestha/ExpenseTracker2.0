@@ -87,7 +87,7 @@ export default function Calendar({ month, today }: { month: string; today: strin
                 {[...posted, ...due].map(row => (
                     <div key={row.kind + row.id} className="report-line">
                         <div>{row.note || row.category}
-                            <small>{"renewal" in row && !row.renewal && "Scheduled · "}{row.category} · {row.wallet}</small>
+                            <small>{"source" in row && row.source === "recurring" && "Scheduled · "}{row.category}{row.wallet && " · " + row.wallet}</small>
                         </div>
                         <b>{signedAmount(row.kind === "income" ? row.amountCents : -row.amountCents)}</b>
                     </div>
@@ -104,7 +104,7 @@ export default function Calendar({ month, today }: { month: string; today: strin
                     <small>Scheduled entries are excluded from net totals.</small>
                     {schedule.map(row => (
                         <button key={row.id} className="report-line" onClick={() => setSelected(row.date)}>
-                            <span>{label(row.date)} · {row.note || row.category}{row.renewal && <small>Subscription</small>}</span>
+                            <span>{label(row.date)} · {row.note || row.category}{row.source !== "recurring" && <small>{row.category}</small>}</span>
                             <b>{signedAmount(row.kind === "income" ? row.amountCents : -row.amountCents)}</b>
                         </button>
                     ))}

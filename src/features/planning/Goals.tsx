@@ -1,3 +1,6 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { useDb } from "../../hooks/useDb";
+import { readWishlist } from "../../database/wishlist";
 import { toCents } from "../../domain/money";
 import { useGoals } from "../../hooks/useData";
 import { fmtCents } from "../../utils/format";
@@ -16,13 +19,17 @@ function monthsLeft(deadline: string): number | null {
     return Math.max(1, Math.ceil(days / 30.44));
 }
 
-export default function Goals() {
+export default function Goals({ openWishlist }: { openWishlist: () => void }) {
     const [sheet, setSheet] = useState<{
         goal: Goal | null;
         mode: "edit" | "money";
     } | null>(null);
 
     const goals = useGoals();
+    const db = useDb();
+    const wishes = useLiveQuery(async () => (await readWishlist(db)).filter(w => !w.payment), [db]) ?? [];
+    const reserved = wishes.reduce((sum, w) => sum + w.item.saved_cents, 0);
+    const savedInGoals = goals.reduce((sum, goal) => sum + toCents(goal.saved), 0);
 
     return (
         <section className="card">
@@ -39,6 +46,13 @@ export default function Goals() {
                 </button>
             </div>
 
+            {wishes.length > 0 && (
+                <div className="purchase-math goal-summary">
+                    <div><span>Saved in goals</span><b>{fmtCents(savedInGoals)}</b></div>
+                    <div><button className="link" onClick={openWishlist}>Wishlist savings ↗</button><b>{fmtCents(reserved)}</b></div>
+                    <div><span>Total set aside</span><b>{fmtCents(savedInGoals + reserved)}</b></div>
+                </div>
+            )}
             {goals.length === 0 && (
                 <p className="muted small" style={{ margin: "8px 0 0" }}>
                     Saving for something? Add a goal with a target to track your

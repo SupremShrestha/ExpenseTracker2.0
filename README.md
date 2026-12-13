@@ -9,6 +9,7 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Categories and budgets:** Create and color categories, set monthly limits, and review budget progress.
 - **Activity** combines spending and income in a dated history. Search notes, income sources and categories, or filter by type, month, wallet and amount.
 - **Wallets** track balances for cash, bank accounts and other payment methods. Record transfers without changing income, spending or savings rates.
+- **Wishlist** tracks purchase targets, photos, links, prices and savings. Preview wallet balances and upcoming commitments before recording a purchase.
 - **Subscriptions** track monthly, quarterly and yearly renewals, annual costs and average monthly costs. Export upcoming renewals to a calendar app.
 - **Notifications** show category budget milestones and upcoming payments in Khata, with optional device alerts.
 - **Nepal preferences** include rupee formatting, Bikram Sambat dates and Nepali numeral entry.
@@ -32,6 +33,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 4 | Mobile keypad, gestures, quick entry and undo | Implemented |
 | 5 | Smarter insights, financial calendar and downloadable reports | Implemented |
 | 6 | Notifications, subscriptions and Nepal-specific features | Implemented |
+| 7 | Wishlist, savings allocations and purchase planning | Implemented |
 
 ## Technology
 
@@ -77,7 +79,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 
 ## Supabase setup
 
-The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
+The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration) and [wishlist migration](#wishlist-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
 
 For a new Supabase project, open **SQL Editor** and run the following schema and policies. If you already created tables, check that they contain the same columns and types before applying policies; `CREATE TABLE IF NOT EXISTS` does not alter an existing table.
 
@@ -184,11 +186,15 @@ The client uses UUID IDs and `updated_at` timestamps to synchronize rows. Delete
 
 Run [202612130001_wallets.sql](supabase/migrations/202612130001_wallets.sql) in the Supabase SQL Editor after the base schema. This applies to new and existing projects. It adds two tables with owner policies and a nullable `wallet_id` on expenses, income and recurring rules. It preserves existing rows. The built-in Main wallet is represented by a missing or null wallet ID.
 
-The browser automatically upgrades local storage to version 6. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
+The browser automatically upgrades local storage to version 7. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
 
 ### Subscriptions migration
 
 After the wallet migration, run [202612130002_subscriptions.sql](supabase/migrations/202612130002_subscriptions.sql) once in the Supabase SQL Editor. It adds the subscriptions table, owner policies and a sync index. Until this table exists, subscriptions stay on the current device and other tables continue syncing. Select the sync indicator after applying the migration. Keep the browser data or a JSON backup until the changes sync.
+
+### Wishlist migration
+
+After subscriptions, run [202612130003_wishlist.sql](supabase/migrations/202612130003_wishlist.sql) in the Supabase SQL Editor. This adds the wishlist table, owner policies and a sync index. Until then, wishlist items remain on the current device. Recorded purchases still sync as ordinary expenses. Keep a full JSON backup and select the sync indicator after running the migration.
 
 ### Authentication settings
 
@@ -203,17 +209,25 @@ In the Supabase dashboard:
 After signing in, use the bottom navigation:
 
 - **Home:** Change the displayed month, see total expenses grouped by category, review recent transactions, and add income. Select **Add expense** to record spending, or **View income** to edit a payment. Use the arrows on Daily spending to browse seven-day periods within the month. Select a bar to see a single day’s amount and select it again to return to the seven-day total.
-- **Wallets** appear on Home. Choose **+ Wallet** to enter a name and an opening balance, or select a custom wallet to edit it. Main starts at zero and includes all previous entries. Balances include all recorded dates regardless of the month shown. Use **Transfer** to move money and **Transfers** to review or reverse it. Move linked entries, subscriptions and recurring rules and remove linked transfers before deleting a wallet.
+- **Wallets** appear on Home. Choose **+ Wallet** to enter a name and an opening balance, or select a custom wallet to edit it. Main starts at zero and includes all previous entries. Balances include all recorded dates regardless of the month shown. Use **Transfer** to move money and **Transfers** to review or reverse it. Move linked entries, wishlist items, subscriptions and recurring rules and remove linked transfers before deleting a wallet.
 - **Activity** shows income, expenses and net change for the selected month or all months. Select any row to edit or delete it. The list displays the newest 200 matches. Totals include every match. Selecting a wallet also sets the default wallet for new entries from Activity.
 - **Insights** includes Summary, Calendar and Reports. Set monthly budgets under **Settings → Categories**.
-- **Plan** manages subscriptions, savings goals and monthly recurring expense or income rules.
+- **Plan** has four sections for Goals, Wishlist, Subscriptions and Recurring. The selected section persists in the current tab.
 - **Settings:** Change the theme, manage categories and their budgets, back up or restore data, and sign out.
 
 The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes** or **Sync error**. Opening the app, reconnecting, or selecting the indicator checks the full account history for late uploads from offline devices. Routine background checks only fetch recent changes. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
 
+### Wishlist and purchase planning
+
+1. Open **Plan → Wishlist → + Add item**. Enter a name and estimated price. You can add a preferred wallet, savings, priority, target date, notes, a shopping link and a photo. Khata stores a compressed thumbnail with the item. An optional 48-hour wait delays purchase recording from the creation time. Target dates appear on the calendar and in the bell within three days.
+2. **Set aside** adds to or withdraws from the allocation. **Goals** shows the combined total for goals and active wishlist items. Recording allocations leaves your wallet balances unchanged. Keep each amount in just one place so it counts once.
+3. Choose **Reorder** and drag a handle or use the arrow buttons. **Share** lets you select names, estimated prices and links for the system share sheet or clipboard. Only these fields are shared. **Details & price history** lists the last 100 manually entered estimates.
+4. **Review purchase** previews the price against the selected wallet and all wallets through today. It deducts other wishlist allocations, savings goals and 30 days of bills starting today. Future expenses, subscriptions and unposted recurring bills count separately. Listing a bill twice can overstate commitments. Future income and optional wishlist targets are excluded. The savings estimate uses net income after expenses across the previous three complete months, including empty months. The deadline estimate assumes monthly contributions starting today.
+5. Confirm the actual price, wallet and category with **Record purchase**. Khata logs a single expense dated today and moves the item to **Purchased**. This only updates the tracker. The expense shares the item's ID, so edits in Activity update purchase history. Deleting the expense reopens the item with its previous allocation. Undo restores the purchase. Removing an item from purchase history leaves the expense intact.
+
 ### Subscriptions, alerts and Nepal preferences
 
-- Select **Plan → + Subscription** and enter the service, bill amount, cycle, first renewal and optional wallet. Choose an existing subscription to edit, pause, resume or delete tracking. Pausing affects Khata only. The next renewal uses the original billing day whenever possible. Active plans contribute 12, 4 or 1 bills to the annual estimate for monthly, quarterly or yearly billing respectively.
+- Select **Plan → Subscriptions → + Subscription** and enter the service, bill amount, cycle, first renewal and optional wallet. Choose an existing subscription to edit, pause, resume or delete tracking. Pausing affects Khata only. The next renewal uses the original billing day whenever possible. Active plans contribute 12, 4 or 1 bills to the annual estimate for monthly, quarterly or yearly billing respectively.
 - Subscriptions are reminders. They appear in **Insights → Calendar** without changing spending, reports or wallet balances. Record the expense separately or use a recurring expense for monthly payments. A recurring rule and a subscription produce independent reminders.
 - The **bell** displays the highest reached milestone for each category budget (80% or 100%) using spending through today. It also shows the next three days of renewals and unposted recurring entries, including today. Reading a reminder clears it for that occurrence or monthly milestone on this device.
 - **Settings → Notifications** optionally enables device notifications while Khata is open or when you return. Names and amounts stay inside the app. Delivery depends on browser support and permission. There is no background push service.
@@ -243,7 +257,7 @@ Use **Settings → Backup & restore** before clearing browser data or moving to 
 
 ### Full JSON backup
 
-The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers and subscriptions. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
+The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions and wishlist items including thumbnails. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
 
 ### Expense CSV
 
@@ -293,7 +307,7 @@ src/
     dashboard/           Overview and weekly spending chart
     transactions/        Expenses, income, activity filters and lists
     insights/            Spending comparisons, budgets, charts, calendar and reports
-    planning/            Subscriptions, recurring rules and savings goals
+    planning/            Wishlist, subscriptions, recurring rules and savings goals
     notifications/       Budget and renewal alerts, read state and device delivery
     settings/            Preferences, category management and backup controls
     wallets/             Wallet balances, transfers and wallet selection
@@ -315,7 +329,7 @@ Keep screen-specific code in its feature folder. For reactive reads, add a query
 ## Troubleshooting
 
 - **The app does not start or Supabase reports a missing URL/key:** Check that `.env.local` is in the repository root, both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set, and restart Vite.
-- **The sync indicator shows an error:** Check the displayed error, confirm tables and column names match the base schema and both migrations, and make sure RLS is enabled with the owner policies and authenticated grants.
+- **The sync indicator shows an error:** Check the displayed error, confirm tables and column names match the base schema and all migrations, and make sure RLS is enabled with the owner policies and authenticated grants.
 - **Sign-up says email confirmation is enabled:** Confirm the new account from its email, or change the Supabase Email provider setting to disable confirmations.
 - **Google sign-in or password reset returns to an error page:** Check the Supabase redirect allow list and provider callback configuration.
 - **Changes stay offline:** Local changes remain on the current browser profile until it can reach Supabase. Reconnect and reopen the app or select the sync indicator. Back up data before clearing site storage; IndexedDB is stored by the browser per site.

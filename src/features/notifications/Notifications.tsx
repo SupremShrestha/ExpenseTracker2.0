@@ -44,7 +44,7 @@ export function NotificationSettings() {
     return (
         <section className="card">
             <h3>Notifications</h3>
-            <p className="small muted">The bell shows monthly budgets at 80% and 100%, plus subscriptions and recurring entries due within three days.</p>
+            <p className="small muted">The bell shows monthly budgets at 80% and 100%, plus wishlist targets, subscriptions and recurring entries due within three days.</p>
             <label className="check-line">
                 <input type="checkbox" checked={!!enabled} disabled={saving || enabled === undefined ||
                     (!enabled && (state === "unsupported" || state === "denied"))} onChange={() => submit(toggle)} />
@@ -119,7 +119,7 @@ export default function Notifications({ date }: { date: string }) {
                         </div>
                     ))}
                     {count === 0 && <p className="center muted">No unread alerts.</p>}
-                    <small>Budget milestones and payments due in the next three days appear here.</small>
+                    <small>Budget milestones, wishlist targets and payments due in the next three days appear here.</small>
                 </Sheet>
             )}
         </>

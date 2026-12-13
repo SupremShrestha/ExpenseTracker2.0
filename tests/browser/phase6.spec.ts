@@ -13,6 +13,7 @@ test("subscription tracking, alerts and Nepali calendar persist across reloads",
     await page.reload();
     await expect(page.getByLabel("Bikram Sambat dates")).toBeChecked();
     await page.getByRole("button", { name: "Plan", exact: true }).click();
+    await page.getByRole("button", { name: "Subscriptions", exact: true }).click();
     const panel = page.getByRole("region", { name: "Subscriptions" });
     await panel.getByText("+ Subscription").click();
     const sheet = page.getByRole("dialog");

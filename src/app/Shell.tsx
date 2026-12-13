@@ -80,7 +80,7 @@ function SyncButton() {
         <button
             className="pill"
             onClick={syncNow}
-            title={status === "error" ? getError() : status === "local" ? "Wallet or subscription sync needs a Supabase migration" : "Tap to sync now"}
+            title={status === "error" ? getError() : status === "local" ? "Some changes are waiting for a Supabase migration" : "Tap to sync now"}
         >
             <span className={`dot dot-${status}`} />
             {STATUS_LABEL[status]}

@@ -1,3 +1,4 @@
+import { readWishlist } from "./wishlist.ts";
 import { nextRenewal, readSubscriptions } from "./subscriptions.ts";
 import Dexie from "dexie";
 import type { AccountDb } from "./schema";
@@ -47,10 +48,19 @@ export async function readStatement(db: AccountDb, range: DateRange) {
 // different date or soft-deleted. Previewing a month never writes anything.
 export async function readSchedule(db: AccountDb, month: string, today: string) {
     if (month < today.slice(0, 7)) return [];
-    const [rules, subscriptions] = await Promise.all([readRules(db), readSubscriptions(db)]);
+    const [rules, subscriptions, wishes] = await Promise.all([
+        readRules(db), readSubscriptions(db), readWishlist(db, month),
+    ]);
     const due = rules.map(rule => ({ rule, date: dueDate(month, rule.day_of_month) }))
         .filter(({ rule, date }) => date >= today && date >= rule.starts_on);
-    if (!due.length && !subscriptions.length) return [];
+    const targets = wishes.flatMap(({ item, payment }) => {
+        if (payment || !item.target_on || item.target_on < today) return [];
+        return [{
+            id: "wish:" + item.id, date: item.target_on, kind: "expense" as const, source: "wishlist" as const,
+            note: item.name, category: "Wishlist target", amountCents: item.price_cents, wallet: "",
+        }];
+    });
+    if (!due.length && !subscriptions.length) return targets.sort((a, b) => a.date.localeCompare(b.date));
     const ids = await Dexie.waitFor(Promise.all(due.map(({ rule }) => occurrenceId(rule.id, month))));
     const [expenses, income, wallets, categories] = await Promise.all([
         db.expenses.bulkGet(ids), db.income.bulkGet(ids), readWallets(db), readCategories(db),
@@ -60,7 +70,7 @@ export async function readSchedule(db: AccountDb, month: string, today: string) 
         const category = rule.kind === "income" ? "Income"
             : categories.find(c => c.id === rule.category_id)?.name ?? "Uncategorized";
         return [{
-            id: ids[i], renewal: false, date, note: rule.note, kind: rule.kind, category, amountCents: toCents(rule.amount),
+            id: ids[i], source: "recurring" as const, date, note: rule.note, kind: rule.kind, category, amountCents: toCents(rule.amount),
             wallet: wallets.find(w => w.id === rule.wallet_id)?.name ?? "Main",
         }];
     });
@@ -68,10 +78,10 @@ export async function readSchedule(db: AccountDb, month: string, today: string) 
         const date = nextRenewal(s, month + "-01");
         if (date < today || !date.startsWith(month)) return [];
         return [{
-            id: "subscription:" + s.id, renewal: true, date, note: s.name, kind: "expense" as const,
+            id: "subscription:" + s.id, source: "subscription" as const, date, note: s.name, kind: "expense" as const,
             category: "Subscription", amountCents: s.amount_cents,
             wallet: wallets.find(w => w.id === s.wallet_id)?.name ?? "Main",
         }];
     });
-    return [...recurring, ...renewals].sort((a, b) => a.date.localeCompare(b.date));
+    return [...recurring, ...renewals, ...targets].sort((a, b) => a.date.localeCompare(b.date));
 }

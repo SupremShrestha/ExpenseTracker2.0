@@ -230,7 +230,7 @@ test("upgrading a v3 account preserves pending recurring expenses and their IDs"
     legacy.close();
 
     const db = await open(t, user);
-    assert.equal(db.verno, 6);
+    assert.equal(db.verno, 7);
     assert.deepEqual(await db.recurring.toArray(), [{ ...rule, kind: "expense" }]);
 });
 
@@ -295,4 +295,39 @@ test("missing subscriptions migration leaves payments queued while other data sy
     assert.equal(await syncOnce(sync), false);
     assert.deepEqual(uploaded, ["expenses", "subscriptions"]);
     assert.equal((await db.subscriptions.get(id)).dirty, 0);
+});
+
+test("wishlist waits for its migration and links to purchases on another device", async t => {
+    const { saveWish, purchaseWish, readWishlist } = await import("../src/database/wishlist.ts");
+    const source = await open(t);
+    const target = await open(t);
+    const id = await saveWish(source, {
+        name: "Shoes", price_cents: 8500, saved_cents: 2000, priority: "Essential",
+        target_on: null, link: "", note: "", wallet_id: null, photo: "", cooling: false,
+    });
+    await purchaseWish(source, id, 8000, null, null, today());
+    let migrated = false;
+    const server = new Map();
+    const fetch = async (url, options) => {
+        const table = new URL(url).pathname.split("/").pop();
+        if (table === "wishlist" && !migrated)
+            return Response.json({ code: "PGRST205", message: "missing table" }, { status: 404 });
+        if (options.method === "POST") {
+            server.set(table, JSON.parse(options.body));
+            return new Response(null, { status: 201 });
+        }
+        return Response.json(server.get(table) ?? []);
+    };
+    const sync = context(source, "owner", fetch);
+    assert.equal(await syncOnce(sync), true);
+    assert.equal((await source.wishlist.get(id)).dirty, 1);
+    assert.equal(server.get("expenses")[0].amount, 80);
+    migrated = true;
+    assert.equal(await syncOnce(sync), false);
+    assert.equal((await source.wishlist.get(id)).dirty, 0);
+    await syncOnce(context(target, "owner", fetch), true);
+    const [row] = await readWishlist(target);
+    assert.equal(row.item.price_cents, 8500);
+    assert.equal(row.payment.amount, 80);
+    assert.equal(row.payment.id, id);
 });
