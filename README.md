@@ -14,6 +14,7 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Subscriptions** track monthly, quarterly and yearly renewals, annual costs and average monthly costs. Export upcoming renewals to a calendar app.
 - **Notifications** show category budget milestones and upcoming payments in Khata, with optional device alerts.
 - **Nepal preferences** include rupee formatting, Bikram Sambat dates and Nepali numeral entry.
+- **Forecast** projects wallet balances, shows upcoming shortfalls and estimates daily spending money over 7, 30 or 90 days.
 - **Insights** compares spending across months, tracks budgets, shows a financial calendar and exports PDF and Excel statements.
 - **Recurring items:** Schedule monthly expense or income entries. When a due date has passed, the app creates any missing entries after a successful sync. A day later than the month's final day is clamped to that final day. Editing a rule affects future entries; deleting a rule stops future entries.
 - **Savings goals:** Set a target, optional deadline, and current saved amount; add or withdraw saved money.
@@ -36,6 +37,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 6 | Notifications, subscriptions and Nepal-specific features | Implemented |
 | 7 | Wishlist, savings allocations and purchase planning | Implemented |
 | 8 | Borrowing, lending, shared bills and settlements | Implemented |
+| 9 | Cash flow forecasts, wallet projections and daily spending estimates | Implemented |
 
 ## Technology
 
@@ -229,7 +231,7 @@ The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes**
 - Choose **Split bill** and enter the full amount once. Add friends and choose **Equal split** or **Custom amounts**. Equal splits distribute extra cents starting with you, then in list order. Custom splits assign you the remainder. Each share must be positive.
 - If you paid, your wallet covers the whole bill. Each friend owes their share. If a friend paid, Khata tracks only what you owe the payer and updates your wallet when you settle. In both cases, Activity, budgets and spending totals include only your own share. Entering the same bill again as an expense would double count it.
 - Search for a name or bill, then choose **Settle** to record a full or partial payment in any wallet. **Payment history → Undo** reverses a payment. Undo all payments before editing or deleting the original. Concurrent payments recorded offline on different devices can exceed a balance after syncing. The bill flags excess payments for review.
-- Upcoming amounts appear in Calendar and the notification bell. Overdue balances are labeled in Plan. The wishlist preview includes repayments you owe in the next 30 days. PDF and Excel statements show actual debt and bill movements separately from personal spending. CSV contains only your share as an expense. Use JSON to preserve the complete debt and settlement history.
+- Upcoming amounts appear in Calendar and the notification bell. Overdue balances are labeled in Plan. The wishlist preview includes overdue repayments and those you owe in the next 30 days. PDF and Excel statements show actual debt and bill movements separately from personal spending. CSV contains only your share as an expense. Use JSON to preserve the complete debt and settlement history.
 
 ### Wishlist and purchase planning
 
@@ -248,6 +250,15 @@ The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes**
 - For reminders when Khata is closed, use **Plan → Download renewal calendar** and import the `.ics` file into a calendar app. The file contains service names and renewals for the next 12 months at 9 AM local time, with a reminder three days ahead. Calendar apps may apply their own notification settings. The import is a snapshot. Later edits, pauses and deletions in Khata do not update it.
 - **Settings → Nepal** controls rupee formatting and secondary Bikram Sambat dates on this device. The calendar shows the Gregorian day above the BS day. Select a day for its full BS date when supported by the converter. Billing cycles, stored dates and exports continue to use Gregorian dates. Changing the number display does not convert balances.
 - **Quick entry** accepts `रु २५० चिया`, `Rs 250 tea` and `NPR 250 tea`. **Home → + Wallet** includes eSewa and Khalti name shortcuts for manual tracking.
+
+### Cash flow forecast
+
+Open **Insights → Forecast** and choose 7, 30 or 90 days starting today. Drag across the chart or use the arrow keys to check a closing balance. All calculations run on the device using the latest local data. No database migration is needed for this feature.
+
+- **Now** includes wallet opening balances and recorded cash movements through today. The forecast adds future entries, unposted recurring items, active subscription renewals and remaining dated repayments. Transfers affect only individual wallets. Separately entered bills and subscriptions count separately.
+- **Repayments** use the original wallet or Main. Overdue amounts you owe count today. Undated debts and overdue payments owed to you are excluded. Expected payments can arrive late or never arrive.
+- **Safe to spend per day** subtracts all outgoing commitments in the period and savings allocated to goals and active wishlist items from current cash. The estimate divides the remainder by the number of days, rounds down to cents and stops at zero. It excludes future income and does not enforce category budgets. Check individual wallets for shortfalls.
+- **Try extra spending per day** adjusts the chart and totals for everyday spending starting today. The scenario leaves the scheduled wallet balances and timeline unchanged and clears when you leave Forecast. It never saves or syncs transactions.
 
 ### Insights and statements
 
@@ -302,7 +313,7 @@ The sign-in screen loads first. Account data and navigation load once the app id
 
 ## Testing changes
 
-Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, statement totals, validation and backup restores.
+Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, forecast balances and shortfalls, statement totals, validation and backup restores.
 
 Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. On a machine with Google Chrome installed, you can use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead.
 
