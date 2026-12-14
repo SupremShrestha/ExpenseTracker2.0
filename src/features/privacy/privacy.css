@@ -1,0 +1,43 @@
+html[data-khata-covered] #root { visibility: hidden }
+html[data-khata-covered] dialog { display: none }
+.locked {
+    min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    background: var(--surface);
+}
+.lock-cover {
+    display: grid; grid-template-rows: auto 1fr; padding: clamp(28px, 5vw, 78px);
+    background: #101010; color: white;
+}
+.lock-cover img { filter: invert(1) }
+.lock-cover svg { place-self: center; width: min(100%, 420px); fill: none; stroke: white; stroke-width: 1 }
+.lock-cover rect { stroke-opacity: .65 }
+.locked form { width: min(82%, 350px); place-self: center; padding-block: 36px; display: grid; gap: 12px }
+.locked h1 { font-size: clamp(1.85rem, 4vw, 2.5rem) }
+.locked p { margin-top: 0 }
+.locked input { width: 100%; min-height: 54px }
+.locked .pin { font-size: 1.45rem; letter-spacing: .44em; text-align: center; padding-left: calc(13px + .44em) }
+.locked .pin::placeholder { opacity: .35 }
+.locked form > button { min-height: 48px }
+.locked form .between button { padding-inline: 0 }
+.privacy-settings .lock-heading { padding-top: 17px; border-top: 1px solid var(--border); margin-top: 18px }
+.lock-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.lock-form { display: grid; gap: 12px; padding: 16px; background: var(--surface-2); border-radius: 15px; margin-top: 14px }
+.lock-form label:not(.check-line) { display: grid; font-size: .86rem; gap: 5px }
+.lock-form input:not([type=checkbox]), .lock-form select { font-size: 1rem; width: 100% }
+.lock-form .lock-actions { margin-top: 0 }
+.recovery-code {
+    user-select: all; word-break: break-word; font: 600 1rem/1.6 monospace;
+    background: var(--surface); padding: 12px; border-radius: 10px;
+}
+@media (max-width: 680px) {
+    .locked { grid-template-columns: 100%; grid-template-rows: auto 1fr }
+    .lock-cover { grid-template-rows: 1fr; grid-template-columns: 1fr auto; align-items: center; padding: 18px 8% }
+    .lock-cover svg { width: clamp(76px, 19vh, 160px) }
+}
+@media (max-width: 380px), (min-width: 841px) and (max-width: 935px), (min-width: 1051px) and (max-width: 1130px) {
+    .header-tools .pill { font-size: 0; gap: 0; padding-inline: 10px }
+}
+@media (max-width: 360px) {
+    .home-link .brand { font-size: 1.32rem }
+    .header-tools .bell { width: 36px; height: 36px }
+}

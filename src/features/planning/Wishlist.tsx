@@ -5,7 +5,7 @@ import { orderWishes, prices, productLink, readWishlist, removeWish } from "../.
 import { useDb } from "../../hooks/useDb";
 import { useSave } from "../../hooks/useSave";
 import { useWallets } from "../../hooks/useWallets";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { alternateDate } from "../../utils/region";
 import { toCents } from "../../domain/money";
 import { WishEditor, WishSavings, PurchasePreview } from "./WishSheets";
@@ -19,6 +19,7 @@ function Photo({ item }: { item: Wish }) {
 }
 
 function WishDetails({ item }: { item: Wish }) {
+    const { fmtCents } = useAmounts();
     const history = prices(item);
     const url = productLink(item.link);
     return (
@@ -34,6 +35,7 @@ function WishDetails({ item }: { item: Wish }) {
 }
 
 export default function Wishlist({ date }: { date: string }) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const list = useLiveQuery(() => readWishlist(db), [db]);
     const pending = useLiveQuery(async () => (await db.meta.get("wishlist-sync"))?.value === "unavailable", [db]);

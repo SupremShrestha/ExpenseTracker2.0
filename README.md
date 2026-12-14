@@ -19,6 +19,7 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Insights** compares spending across months, tracks budgets, shows a financial calendar and exports PDF and Excel statements.
 - **Recurring items:** Schedule monthly expense or income entries. When a due date has passed, the app creates any missing entries after a successful sync. A day later than the month's final day is clamped to that final day. Editing a rule affects future entries; deleting a rule stops future entries.
 - **Savings goals:** Set a target, optional deadline, and current saved amount; add or withdraw saved money.
+- **Privacy and app lock** hide amounts and protect each account on this browser with a PIN and optional device verification.
 - **Offline access:** Existing local data remains available without a network connection. Changes are queued locally and synchronized when the app is online again.
 - **Account sync:** Email/password sign-in, Google sign-in, and password reset are provided by Supabase Auth. Row-level security keeps each account's cloud records separate.
 - **Backup and restore:** Download or restore a full JSON backup, or export/import expenses as CSV.
@@ -40,6 +41,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 8 | Borrowing, lending, shared bills and settlements | Implemented |
 | 9 | Cash flow forecasts, wallet projections and daily spending estimates | Implemented |
 | 10 | Receipt photos, on-device OCR and receipt search | Implemented |
+| 11 | PIN lock, device verification and privacy mode | Implemented |
 
 ## Technology
 
@@ -273,6 +275,19 @@ Open **Insights → Forecast** and choose 7, 30 or 90 days starting today. Drag 
 - **Reports** defaults to the selected month. Choose a week (Sunday through Saturday), year or custom range to change the preview. Both endpoints are included. Statements use every recorded entry across all wallets for those dates, including future-dated records. Unposted scheduled entries are excluded. Transfers appear separately and never change income or spending.
 - **Download PDF** creates a printable statement. The browser renders cells with characters outside ASCII using device fonts, so those cells are images in the PDF. **Download Excel** creates a workbook with Summary, Transactions, Transfers and Debt activity sheets, including numeric amounts and filterable rows. Both downloads are generated on the device using the locally available data. Sync first to include recent edits from other devices.
 
+### Privacy and app lock
+
+Open **Settings → Privacy & app lock** in the browser or installed app you want to protect. The settings are local to this account and browser profile. Set up other devices separately. This feature requires no Supabase migration.
+
+1. Select **Set up app lock**, enter your six-digit PIN twice and choose an idle timeout of 1, 5, 15 or 30 minutes. Save the one-time recovery code somewhere private before enabling the lock. Khata locks immediately so you can check your PIN.
+2. On supported devices choose **Enable device unlock**. Confirm your current PIN, then follow the device prompt. The browser uses [WebAuthn](https://www.w3.org/TR/webauthn-3/) on HTTPS or localhost. Your device may offer fingerprint, face recognition or its screen lock. You can always use the Khata PIN. Removing device unlock in Khata stops accepting that credential here. You may also remove the passkey in your device settings.
+3. Select the padlock in the header to lock all open Khata tabs for this account. A new tab or reload starts locked. Switching away covers the screen immediately. Returning before the idle timeout preserves your draft. After the timeout, the app closes unsaved drafts and asks you to unlock again.
+4. Five unsuccessful PIN attempts start a 30-second delay. Further failures increase the delay up to five minutes. **Forgot PIN?** accepts the recovery code, removes the local lock and keeps your records. Changing your PIN replaces your recovery code. Keep the new code safe. Signing out or resetting your Supabase password leaves app lock in place.
+
+The eye button hides amounts in summaries, lists and alerts. Percentages, chart shapes, notes, editing fields, receipts and exported files can still reveal information. Showing amounts again does not require the PIN while the app is unlocked.
+
+App lock restricts the Khata interface. Local records, backups and the existing Supabase session remain separate from this lock. It does not encrypt your files or protect browser storage from someone with access to your device. The local PIN verifier uses a random salt and PBKDF2-SHA256 with 600,000 iterations. The PIN, recovery code and device verification settings are excluded from sync and backups. Clearing browser data can erase unsynced records.
+
 ### Receipt photos and scanning
 
 1. Open **Add expense** or edit an expense. Select **Receipt** to take a photo on a supported device or choose a JPEG, PNG or WebP up to 12 MB. Each expense can have one compressed photo. Keep the original separately if you need a full-resolution copy.
@@ -327,7 +342,7 @@ The sign-in screen loads first. Account data and navigation load once the app id
 
 ## Testing changes
 
-Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, forecast balances and shortfalls, receipt parsing and sync, statement totals, validation and backup restores.
+Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, forecast balances and shortfalls, receipt parsing and sync, app lock and recovery, statement totals, validation and backup restores.
 
 Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. On a machine with Google Chrome installed, you can use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead.
 
@@ -346,6 +361,7 @@ src/
     dashboard/           Overview and weekly spending chart
     transactions/        Expenses, income, activity filters and lists
     receipts/            Image preparation, OCR and review
+    privacy/             Local app lock, device verification and amount masking
     insights/            Spending comparisons, budgets, charts, calendar and reports
     planning/            Wishlist, subscriptions, recurring rules and savings goals
     debts/               Loans, split bills and payment history

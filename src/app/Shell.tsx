@@ -1,3 +1,4 @@
+import PrivacyTools from "../features/privacy/PrivacyTools";
 import Notifications from "../features/notifications/Notifications";
 import { region, subscribeRegion } from "../utils/region";
 import { Brand } from "../components/brand/Brand";
@@ -158,6 +159,7 @@ export default function Shell({
                     </nav>
                     <div className="header-tools">
                         <SyncButton />
+                        <PrivacyTools />
                         <Notifications date={date} />
                     </div>
                 </div>

@@ -1,7 +1,9 @@
+import { usePrivacy } from "../privacy/context";
 import { spendingByCategory } from "../../domain/transactions";
 import { fromCents } from "../../domain/money";
 import { useYearExpenses } from "../../hooks/useData";
-import { categoryShade, fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
+import { categoryShade } from "../../utils/format";
 import {
     BarChart,
     Bar,
@@ -34,6 +36,8 @@ export default function Yearly({ year, setYear, catName }: {
     setYear: (year: number) => void;
     catName: (id: string | null) => string;
 }) {
+    const { fmtCents } = useAmounts();
+    const { hidden } = usePrivacy();
     const expenses = useYearExpenses(year);
 
     if (!expenses) return <p role="status">Loading expenses…</p>;
@@ -87,7 +91,7 @@ export default function Yearly({ year, setYear, catName }: {
                         month: {peak.label} ({fmtCents(peak.total)})
                     </p>
 
-                    <div style={{ width: "100%", height: 200 }}>
+                    {!hidden && <div style={{ width: "100%", height: 200 }}>
                         <ResponsiveContainer>
                             <BarChart
                                 data={chartData}
@@ -122,7 +126,7 @@ export default function Yearly({ year, setYear, catName }: {
                                 />
                             </BarChart>
                         </ResponsiveContainer>
-                    </div>
+                    </div>}
 
                     <h4>By category</h4>
                     <div style={{ display: "grid", gap: 8 }}>

@@ -8,7 +8,7 @@ import { fromCents, parseCents } from "../../domain/money";
 import { useDb } from "../../hooks/useDb";
 import { useSave } from "../../hooks/useSave";
 import { useWallets } from "../../hooks/useWallets";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { alternateDate } from "../../utils/region";
 import Sheet from "../../components/ui/Sheet";
 import WalletSelect from "../wallets/WalletSelect";
@@ -80,6 +80,7 @@ function SubscriptionSheet({ item, date, close }: Editor) {
 }
 
 export default function Subscriptions({ date }: { date: string }) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const wallets = useWallets();
     const [editor, setEditor] = useState<{ item?: Subscription } | null>(null);

@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { fmtCents, shiftMonth, signedAmount } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
+import { shiftMonth } from "../../utils/format";
 import { monthStats } from "./period";
 import type { Transaction, Spending } from "../../domain/transactions";
 
@@ -44,6 +45,7 @@ type Props = {
 };
 
 export default function Pace({ month, today, rows, previous, catName }: Props) {
+    const { fmtCents, signedAmount } = useAmounts();
     const stats = monthStats(month, today, rows, previous);
     const { elapsed, days, change, increase, compared } = stats;
     if (!elapsed) return <p className="muted center">Choose Calendar to see upcoming payments.</p>;

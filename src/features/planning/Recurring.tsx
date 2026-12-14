@@ -8,11 +8,12 @@ import { useRef, useState } from "react";
 import { addRecurring, updateRecurring, deleteRecurring } from "../../database/writes";
 import { today } from "../../utils/dates.ts";
 import type { Recurring as Rule } from "../../database/schema";
-import { fmt } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 
 type Kind = "expense" | "income";
 
 export default function Recurring() {
+    const { fmt } = useAmounts();
     const db = useDb();
     const wallets = useWallets();
     const [wallet, setWallet] = useState("");
@@ -83,7 +84,7 @@ export default function Recurring() {
     async function remove(r: Rule) {
         if (
             window.confirm(
-                `Stop "${r.note || r.amount}"? Entries already created will stay.`,
+                `Stop "${r.note || fmt(r.amount)}"? Entries already created will stay.`,
             )
         ) {
             await deleteRecurring(db, r.id);

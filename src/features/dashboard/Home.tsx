@@ -2,7 +2,8 @@ import type { TransactionActions } from "../transactions/TransactionSheet";
 import Wallets from "../wallets/Wallets";
 import { spendingByCategory, summarize } from "../../domain/transactions";
 import { useCategoryLookup, useReceiptIds, useTransactions } from "../../hooks/useData";
-import { categoryShade, fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
+import { categoryShade } from "../../utils/format";
 import Flow from "../../components/brand/Flow";
 import SpendingChart from "./SpendingChart";
 import MonthNav from "../../components/ui/MonthNav";
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export default function Home({ month, setMonth, actions, onAddIncome, onSeeAll }: Props) {
+    const { fmtCents } = useAmounts();
     const receipts = useReceiptIds();
     const rows = useTransactions(month) ?? [];
     const expenses = rows.filter(row => row.kind === "expense");

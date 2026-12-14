@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { deleteTransaction, restoreTransaction, type Deletion } from "../../database/writes";
 import type { Transaction } from "../../domain/transactions";
 import { useDb } from "../../hooks/useDb";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 
-type Notice = { message: string; deletion?: Deletion };
+type Notice = { message: string; cents?: number; deletion?: Deletion };
 
 export function useUndoDelete() {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const [notices, setNotices] = useState<Notice[]>([]);
     const [busy, setBusy] = useState(false);
@@ -25,8 +26,7 @@ export function useUndoDelete() {
         const deletion = await deleteTransaction(db, entry.kind, entry.id);
         if (!deletion) return;
         const label = entry.kind === "income" ? "Income" : "Expense";
-        const message = `${label} of ${fmtCents(entry.amountCents)} deleted`;
-        setNotices(queue => [...queue, { deletion, message }]);
+        setNotices(queue => [...queue, { deletion, message: label, cents: entry.amountCents }]);
     }, [db]);
 
     async function undo() {
@@ -38,7 +38,7 @@ export function useUndoDelete() {
             if (!restored) setNotices(queue => [...queue, { message: "This entry has changed since deletion." }]);
         } catch {
             setNotices(queue => queue.map(item => item === notice
-                ? { ...item, message: "Couldn’t restore. Try again." } : item));
+                ? { ...item, cents: undefined, message: "Couldn’t restore. Try again." } : item));
         } finally {
             setBusy(false);
         }
@@ -46,7 +46,7 @@ export function useUndoDelete() {
 
     const feedback = notice && (
         <div className="undo-notice" role="status">
-            <span>{notice.message}</span>
+            <span>{notice.cents === undefined ? notice.message : `${notice.message} of ${fmtCents(notice.cents)} deleted`}</span>
             {notice.deletion && <button type="button" onClick={undo} disabled={busy}>Undo</button>}
             <button type="button" aria-label="Dismiss" disabled={busy} onClick={() => dismiss(notice)}>×</button>
         </div>

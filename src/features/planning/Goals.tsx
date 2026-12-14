@@ -3,7 +3,7 @@ import { useDb } from "../../hooks/useDb";
 import { readWishlist } from "../../database/wishlist";
 import { toCents } from "../../domain/money";
 import { useGoals } from "../../hooks/useData";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { useState } from "react";
 import { today } from "../../utils/dates.ts";
 import type { Goal } from "../../database/schema";
@@ -20,6 +20,7 @@ function monthsLeft(deadline: string): number | null {
 }
 
 export default function Goals({ openWishlist }: { openWishlist: () => void }) {
+    const { fmtCents } = useAmounts();
     const [sheet, setSheet] = useState<{
         goal: Goal | null;
         mode: "edit" | "money";

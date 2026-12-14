@@ -4,7 +4,7 @@ import { readDebts, removeDebtEntry, otherShares, type Debt } from "../../databa
 import { useDb } from "../../hooks/useDb";
 import { useSave } from "../../hooks/useSave";
 import { useWallets } from "../../hooks/useWallets";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { alternateDate } from "../../utils/region";
 import DebtSheet, { type Editor } from "./DebtSheet";
 import "./debts.css";
@@ -12,6 +12,7 @@ import "./debts.css";
 type Props = { today: string; focusId?: string };
 
 export default function Debts({ today, focusId }: Props) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const rows = useLiveQuery(() => readDebts(db), [db]);
     const pending = useLiveQuery(async () => (await db.meta.get("debt-sync"))?.value === "unavailable", [db]);

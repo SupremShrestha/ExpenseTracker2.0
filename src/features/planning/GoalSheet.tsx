@@ -1,6 +1,6 @@
 import { toCents, MAX_CENTS } from "../../domain/money";
 import AmountInput from "../../components/ui/AmountInput";
-import { fmt } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import Sheet from "../../components/ui/Sheet";
 import { useSave } from "../../hooks/useSave";
 import { useDb } from "../../hooks/useDb";
@@ -16,6 +16,7 @@ type Props = {
 };
 
 export default function GoalSheet({ goal, mode, onClose }: Props) {
+    const { fmt } = useAmounts();
     const db = useDb();
     const [name, setName] = useState(goal?.name ?? "");
     const [target, setTarget] = useState(goal ? String(goal.target) : "");

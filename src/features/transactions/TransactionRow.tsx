@@ -2,13 +2,14 @@ import { useState } from "react";
 import { signedCents, type Transaction } from "../../domain/transactions";
 import { useSave } from "../../hooks/useSave";
 import { useTouchActions } from "../../hooks/useTouchActions";
-import { signedAmount } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import CategoryIcon from "./CategoryIcon";
 import type { TransactionActions } from "./TransactionSheet";
 
 type Props = { row: Transaction; label: string; detail: string; actions: TransactionActions };
 
 export default function TransactionRow({ row, label, detail, actions }: Props) {
+    const { signedAmount } = useAmounts();
     const [revealed, setRevealed] = useState(false);
     const [error, setError] = useState("");
     const { saving, submit } = useSave(setError);

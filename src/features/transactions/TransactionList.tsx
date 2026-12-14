@@ -2,7 +2,8 @@ import { useWallets } from "../../hooks/useWallets";
 import { memo } from "react";
 import type { Transaction } from "../../domain/transactions";
 import type { useCategoryLookup } from "../../hooks/useData";
-import { signedAmount, createDayLabel } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
+import { createDayLabel } from "../../utils/format";
 import TransactionRow from "./TransactionRow";
 import type { TransactionActions } from "./TransactionSheet";
 
@@ -16,6 +17,7 @@ type Props = {
 };
 
 function TransactionList({ rows, actions, lookup, compact, dailyNet, receipts }: Props) {
+    const { signedAmount } = useAmounts();
     const wallets = useWallets();
     const names = new Map(wallets.map(w => [w.id, w.name]));
     const dayLabel = createDayLabel();

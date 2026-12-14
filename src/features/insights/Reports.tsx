@@ -2,7 +2,7 @@ import { useState } from "react";
 import { validRange } from "../../database/statements";
 import type { DateRange } from "../../database/queries";
 import { useStatement } from "../../hooks/useStatement";
-import { fmtCents, signedAmount } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { isDate } from "../../utils/validation";
 import { monthRange, weekRange } from "./period";
 
@@ -11,6 +11,7 @@ type Period = typeof periods[number];
 type Format = "pdf" | "xlsx";
 
 export default function Reports({ month, today }: { month: string; today: string }) {
+    const { fmtCents, signedAmount } = useAmounts();
     const [period, setPeriod] = useState<Period>("Month");
     const [anchor, setAnchor] = useState(today.startsWith(month) ? today : month + "-01");
     const [custom, setCustom] = useState(() => monthRange(month));

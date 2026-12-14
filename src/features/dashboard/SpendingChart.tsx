@@ -2,12 +2,13 @@ import { spendingWeek } from "./spendingWeek";
 import { useMemo, useState } from "react";
 import { today } from "../../utils/dates.ts";
 import type { Spending } from "../../domain/transactions";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 export default function SpendingChart({ month, expenses }: { month: string; expenses: Spending[] }) {
+    const { fmtCents } = useAmounts();
     const [offset, setOffset] = useState(0);
     const { start, last, days } = spendingWeek(month, today(), offset);
     const [selected, setSelected] = useState<number | null>(null);

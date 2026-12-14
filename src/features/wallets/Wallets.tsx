@@ -7,7 +7,7 @@ import { useDb } from "../../hooks/useDb";
 import { useSave } from "../../hooks/useSave";
 import { useWalletBalances, useWalletSyncPending } from "../../hooks/useWallets";
 import { today } from "../../utils/dates";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import WalletSelect from "./WalletSelect";
 
 type Editor = { mode: "wallet"; wallet?: Wallet } | { mode: "transfer" };
@@ -85,6 +85,7 @@ function WalletSheet({ editor, wallets, close }: { editor: Editor; wallets: Wall
 }
 
 export default function Wallets() {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const data = useWalletBalances();
     const pending = useWalletSyncPending();

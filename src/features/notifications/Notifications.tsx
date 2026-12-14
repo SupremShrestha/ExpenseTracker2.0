@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useDb } from "../../hooks/useDb";
 import { useSave } from "../../hooks/useSave";
 import Sheet from "../../components/ui/Sheet";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { alternateDate } from "../../utils/region";
 import { claimNotifications, markRead, unreadAlerts } from "./alerts";
 
@@ -59,6 +59,7 @@ export function NotificationSettings() {
 }
 
 export default function Notifications({ date }: { date: string }) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const alerts = useLiveQuery(() => unreadAlerts(db, date), [db, date]);
     const enabled = useDeviceAlerts();

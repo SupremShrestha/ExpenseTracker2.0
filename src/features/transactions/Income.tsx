@@ -1,5 +1,5 @@
 import type { Transaction, summarize } from "../../domain/transactions";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 
 type Props = {
     rows: Transaction[];
@@ -9,6 +9,7 @@ type Props = {
 };
 
 export default function Income({ rows, totals, onAdd, onEdit }: Props) {
+    const { fmtCents } = useAmounts();
     const { incomeCents: total, netCents: net } = totals;
     const rate = total > 0 ? Math.round((net / total) * 100) : null;
 

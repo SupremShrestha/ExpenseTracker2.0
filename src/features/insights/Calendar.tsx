@@ -1,7 +1,7 @@
 import { alternateDate } from "../../utils/region";
 import { useState } from "react";
 import { useSchedule, useStatement } from "../../hooks/useStatement";
-import { fmtCents, signedAmount } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { monthDays, monthRange } from "./period";
 
 function byDate<T extends { date: string }>(rows: T[]) {
@@ -19,6 +19,7 @@ const label = (date: string) => new Date(date + "T00:00:00").toLocaleDateString(
 });
 
 export default function Calendar({ month, today }: { month: string; today: string }) {
+    const { fmtCents, signedAmount } = useAmounts();
     const [selected, setSelected] = useState("");
     const statement = useStatement(monthRange(month));
     const schedule = useSchedule(month, today);

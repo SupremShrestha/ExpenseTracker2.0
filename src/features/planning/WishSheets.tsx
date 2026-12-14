@@ -7,7 +7,7 @@ import { useDb } from "../../hooks/useDb";
 import { useSave } from "../../hooks/useSave";
 import { useWallets } from "../../hooks/useWallets";
 import { useCategories } from "../../hooks/useData";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { alternateDate } from "../../utils/region";
 import { fromCents, parseCents } from "../../domain/money";
 import type { Wish } from "../../database/schema";
@@ -119,6 +119,7 @@ export function WishEditor({ item, close }: { item?: Wish; close: () => void }) 
 }
 
 export function WishSavings({ item, close }: Props) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const [amount, setAmount] = useState("");
     const { error, saving, commit } = useWishSave(close);
@@ -135,6 +136,7 @@ export function WishSavings({ item, close }: Props) {
 }
 
 export function PurchasePreview({ item, date, close, purchased }: Props & { date: string; purchased: () => void }) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const wallets = useWallets();
     const categories = useCategories();

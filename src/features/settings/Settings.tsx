@@ -1,3 +1,4 @@
+import PrivacySettings from "../privacy/PrivacySettings";
 import { NotificationSettings } from "../notifications/Notifications";
 import Nepal from "./Nepal";
 import { useTheme } from "../../hooks/useTheme";
@@ -33,6 +34,7 @@ export default function Settings({
                 </div>
             </section>
 
+            <PrivacySettings />
             <Categories />
             <NotificationSettings />
             <Nepal />

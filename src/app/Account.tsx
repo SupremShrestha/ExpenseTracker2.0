@@ -1,3 +1,4 @@
+import PrivacyGate from "../features/privacy/PrivacyGate";
 import { useEffect, useState } from "react";
 import { supabase } from "../services/supabase";
 import { startSync } from "../services/sync/sync";
@@ -39,9 +40,12 @@ export default function Account({ userId, email, authenticated }: {
         </p>
     );
     if (!db) return <p className="muted center">Loading…</p>;
+    const signOut = () => supabase.auth.signOut();
     return (
         <DbContext.Provider value={db}>
-            <Shell email={email} onSignOut={() => supabase.auth.signOut()} />
+            <PrivacyGate signOut={signOut}>
+                <Shell email={email} onSignOut={signOut} />
+            </PrivacyGate>
         </DbContext.Provider>
     );
 }

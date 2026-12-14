@@ -4,7 +4,7 @@ import { useDb } from "../../hooks/useDb";
 import { readCashFlow } from "../../database/cashFlow";
 import { simulateSpending, type Horizon, type Projection } from "../../domain/cashFlow";
 import { parseCents } from "../../domain/money";
-import { fmtCents, signedAmount } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import { alternateDate } from "../../utils/region";
 import "./forecast.css";
 
@@ -13,6 +13,7 @@ const label = (date: string) => new Date(date + "T12:00:00").toLocaleDateString(
 });
 
 function BalanceChart({ plan, daily }: { plan: Projection; daily: number }) {
+    const { fmtCents, signedAmount } = useAmounts();
     const gradient = useId();
     const [index, setIndex] = useState<number | null>(null);
     const { points, closing, low, shortfall, belowSavings } = simulateSpending(plan, daily);
@@ -70,6 +71,7 @@ function BalanceChart({ plan, daily }: { plan: Projection; daily: number }) {
 }
 
 function Scheduled({ plan }: { plan: Projection }) {
+    const { fmtCents, signedAmount } = useAmounts();
     const names = new Map(plan.wallets.map(w => [w.id, w.name]));
     const name = (id: string | null) => names.get(id) ?? "Main";
     const dates = plan.timeline.filter(d => d.events.length);
@@ -113,6 +115,7 @@ function Scheduled({ plan }: { plan: Projection }) {
 }
 
 export default function Forecast({ today }: { today: string }) {
+    const { fmtCents } = useAmounts();
     const db = useDb();
     const [days, setDays] = useState<Horizon>(30);
     const [input, setInput] = useState("");

@@ -1,3 +1,4 @@
+import { usePrivacy } from "../privacy/context";
 import { spendingByCategory, type Spending } from "../../domain/transactions";
 import { fromCents } from "../../domain/money";
 import { categoryShade } from "../../utils/format";
@@ -21,6 +22,8 @@ type Props = {
 };
 
 export default function Charts({ month, expenses, catName }: Props) {
+    const { hidden } = usePrivacy();
+    if (hidden) return <small>Show amounts to see detailed charts.</small>;
     if (expenses.length === 0) return null;
 
     const [y, m] = month.split("-").map(Number);

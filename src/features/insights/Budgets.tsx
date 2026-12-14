@@ -1,6 +1,6 @@
 import { spendingByCategory, type Spending } from "../../domain/transactions";
 import { toCents } from "../../domain/money";
-import { fmtCents } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import type { Category } from "../../database/schema";
 
 const barColor = (spent: number, budget: number) =>
@@ -15,6 +15,7 @@ function Bar({
     spent: number;
     budget: number;
 }) {
+    const { fmtCents } = useAmounts();
     const pct = spent * 100 / budget;
     const diff = budget - spent;
     const status = diff < 0 ? `${fmtCents(-diff)} over` : diff === 0 ? "Limit reached" : `${fmtCents(diff)} left`;

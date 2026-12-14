@@ -6,7 +6,7 @@ import { parseCents } from "../../domain/money";
 import { useDeferredValue, useMemo, useState } from "react";
 import type { TransactionKind } from "../../domain/transactions";
 import { useCategoryLookup, useReceiptIds, useTransactions } from "../../hooks/useData";
-import { fmtCents, signedAmount } from "../../utils/format";
+import { useAmounts } from "../privacy/context";
 import MonthNav from "../../components/ui/MonthNav";
 import TransactionList from "./TransactionList";
 
@@ -18,6 +18,7 @@ type Props = {
 };
 
 export default function Activity({ month, setMonth, actions, onAdd }: Props) {
+    const { fmtCents, signedAmount } = useAmounts();
     const wallets = useWallets();
     const [wallet, setWallet] = useState("all");
     const lookup = useCategoryLookup();
