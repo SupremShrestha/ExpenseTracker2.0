@@ -1,3 +1,4 @@
+import { validPhoto } from "../../database/receipts.ts";
 import { validDebt } from "../../database/debts.ts";
 import { validWish } from "../../database/wishlist.ts";
 import { validSubscription } from "../../database/subscriptions.ts";
@@ -104,6 +105,12 @@ const backupSets = (db: AccountDb): SetDef[] => [
             category_id: r.category_id ?? null,
         }),
     },
+    {
+        key: "receipts",
+        table: db.receipts as unknown as Table<any, string>,
+        valid: r => validPhoto(r.photo),
+        fix: r => r,
+    },
 ];
 
 const strip = (rows: any[]) =>
@@ -120,8 +127,10 @@ export async function exportJson(db: AccountDb) {
         exported_at: new Date().toISOString(),
     };
     let count = 0;
+    const expenses = new Set<string>();
     for (const s of backupSets(db)) {
-        const rows = await s.table.filter((r: any) => !r.deleted_at).toArray();
+        const rows = await s.table.filter((r: any) => !r.deleted_at && (s.key !== "receipts" || expenses.has(r.id))).toArray();
+        if (s.key === "expenses") for (const row of rows) expenses.add(row.id);
         out[s.key] = strip(rows);
         count += rows.length;
     }
@@ -166,6 +175,13 @@ export async function importJson(db: AccountDb, text: string) {
                 ) {
                     invalid++;
                     continue;
+                }
+                if (s.key === "receipts") {
+                    const expense = await db.expenses.get(raw.id);
+                    if (!expense || expense.deleted_at) {
+                        invalid++;
+                        continue;
+                    }
                 }
                 const local: any = await s.table.get(raw.id);
                 // Keep whichever version is newer, so a restore never overwrites newer edits

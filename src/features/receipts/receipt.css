@@ -1,0 +1,29 @@
+.entry-modes .receipt-toggle { margin-left: auto; display: flex; align-items: center; gap: 4px; padding-left: 0 }
+.receipt-toggle[aria-expanded="true"] { text-decoration: underline; text-underline-offset: 4px }
+.receipt {
+    padding: 14px; font-size: .88rem; background: var(--surface-2);
+    border-radius: 15px; overflow-wrap: anywhere;
+}
+.receipt small { display: block; font-size: .78rem; margin-top: 8px }
+.receipt-choices, .receipt-top, .receipt-links { display: flex; align-items: center; gap: 10px }
+.receipt-choices button { flex: 1 }
+.receipt-top > div { flex: 1 }
+.receipt-links button, .receipt-thumb, .receipt-large { padding: 0; border: 0; background: none }
+.receipt-links button { font-size: .79rem; color: var(--muted); padding-block: 6px }
+.receipt-links button:hover { text-decoration: underline }
+.receipt-thumb img { width: 48px; height: 60px; object-fit: cover; object-position: top; border-radius: 5px; display: block }
+.receipt-large, .receipt-large img { margin: 8px auto 0; width: 100%; display: block; border-radius: 4px }
+.receipt-result { margin-top: 12px; border-top: 1px dashed var(--rule); padding-top: 12px }
+.receipt-result .between { margin-top: 6px; color: var(--muted) }
+.receipt-result .between b { text-align: right; color: var(--text) }
+.receipt-result details { padding: 6px 12px; margin: 10px 0; border-radius: 10px; font-size: .82rem }
+.receipt-result p { white-space: pre-wrap; user-select: text }
+.receipt-result button { width: 100% }
+@media (max-width: 365px) {
+    .entry-modes .link { font-size: .77rem; padding-left: 0 }
+    .entry-modes { gap: 6px }
+    .receipt { padding: 9px }
+    .receipt-top, .receipt-links { gap: 6px }
+    .receipt-top > .primary { padding-inline: 10px }
+    .receipt-choices button { padding-inline: 4px; font-size: .82rem }
+}

@@ -1,3 +1,4 @@
+import { writeReceipt } from "./receipts.ts";
 import { fromCents, MAX_CENTS, toCents } from '../domain/money.ts';
 import type { TransactionKind } from '../domain/transactions';
 import type { AccountDb, Category, Expense, Recurring, Income, Goal } from './schema';
@@ -19,6 +20,7 @@ export async function saveTransaction(db: AccountDb, input: {
   id?: string;
   date: string;
   amountCents: number;
+  receipt?: string | null;
   note: string;
   categoryId: string | null;
   walletId: string | null;
@@ -33,31 +35,46 @@ export async function saveTransaction(db: AccountDb, input: {
     return id ? updateIncome(db, id, data) : addIncome(db, data);
   }
   const data = { wallet_id: input.walletId, amount, note, spent_on: date, category_id: input.categoryId };
-  return id ? updateExpense(db, id, data) : addExpense(db, data);
+  return db.transaction("rw", db.expenses, db.receipts, async () => {
+    if (id) {
+      const existing = await db.expenses.get(id);
+      if (!existing || existing.deleted_at) throw new Error("Expense no longer exists.");
+      await updateExpense(db, id, data);
+    }
+    const expenseId = id ?? await addExpense(db, data);
+    if (input.receipt !== undefined) await writeReceipt(db, expenseId, input.receipt, now());
+  });
 }
 
-export type Deletion = { kind: TransactionKind; id: string; deletedAt: string };
+export type Deletion = { kind: TransactionKind; id: string; deletedAt: string; receipt?: string };
 
 export function deleteTransaction(db: AccountDb, kind: TransactionKind, id: string) {
   const table = kind === "income" ? db.income : db.expenses;
-  return db.transaction("rw", table, async (): Promise<Deletion | null> => {
+  return db.transaction("rw", table, db.receipts, async (): Promise<Deletion | null> => {
     const current = await table.get(id);
     if (!current || current.deleted_at) return null;
     const deletedAt = now();
     await table.update(id, { deleted_at: deletedAt, updated_at: deletedAt, dirty: 1 });
-    return { kind, id, deletedAt };
+    const receipt = kind === "expense" ? (await db.receipts.get(id))?.photo : undefined;
+    if (receipt) await writeReceipt(db, id, null, deletedAt);
+    return { kind, id, deletedAt, receipt };
   });
 }
 
 // Keep the original identity, including for generated recurring entries.
 // Compare instants because Postgres may return +00:00 instead of Z.
-export function restoreTransaction(db: AccountDb, { kind, id, deletedAt }: Deletion) {
+export function restoreTransaction(db: AccountDb, { kind, id, deletedAt, receipt }: Deletion) {
   const table = kind === "income" ? db.income : db.expenses;
-  return db.transaction("rw", table, async () => {
+  return db.transaction("rw", table, db.receipts, async () => {
     const row = await table.get(id);
     if (!row?.deleted_at || Date.parse(row.deleted_at) !== Date.parse(deletedAt)
         || Date.parse(row.updated_at) !== Date.parse(deletedAt)) return false;
     const updated_at = new Date(Math.max(Date.now(), Date.parse(deletedAt) + 1)).toISOString();
+    if (receipt && kind === "expense") {
+      const current = await db.receipts.get(id);
+      if (current?.deleted_at && Date.parse(current.deleted_at) === Date.parse(deletedAt))
+        await writeReceipt(db, id, receipt, updated_at);
+    }
     await table.update(id, { deleted_at: null, updated_at, dirty: 1 });
     return true;
   });
@@ -72,7 +89,7 @@ export async function addExpense(db: AccountDb, input: {
   wallet_id?: string | null;
 }) {
   const t = now();
-  await db.expenses.add({
+  return db.expenses.add({
     id: crypto.randomUUID(),
     category_id: input.category_id ?? null,
     amount: storedAmount(input.amount),

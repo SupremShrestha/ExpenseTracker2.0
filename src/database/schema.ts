@@ -120,7 +120,13 @@ export interface DebtEntry extends SyncRecord {
   shares: string; // Serialized shares of the other participants
 }
 
+// A receipt shares its expense ID. Photos stay out of transaction queries.
+export interface Receipt extends SyncRecord {
+  photo: string;
+}
+
 export type AccountDb = Dexie & {
+  receipts: EntityTable<Receipt, 'id'>;
   debts: EntityTable<DebtEntry, 'id'>;
   wishlist: EntityTable<Wish, 'id'>;
   subscriptions: EntityTable<Subscription, 'id'>;
@@ -194,6 +200,9 @@ function createDb(name: string) {
   });
   db.version(8).stores({
     debts: 'id, kind, parent_id, recorded_on, wallet_id, category_id, updated_at, dirty',
+  });
+  db.version(9).stores({
+    receipts: 'id, deleted_at, updated_at, dirty',
   });
   return db;
 }

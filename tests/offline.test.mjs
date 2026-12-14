@@ -230,7 +230,7 @@ test("upgrading a v3 account preserves pending recurring expenses and their IDs"
     legacy.close();
 
     const db = await open(t, user);
-    assert.equal(db.verno, 8);
+    assert.equal(db.verno, 9);
     assert.deepEqual(await db.recurring.toArray(), [{ ...rule, kind: "expense" }]);
 });
 

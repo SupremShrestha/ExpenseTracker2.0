@@ -1,3 +1,4 @@
+import { validPhoto } from "../../database/receipts.ts";
 import { liveQuery, type Table } from 'dexie';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { syncPages } from './syncPages.ts';
@@ -24,6 +25,11 @@ export const getError = () => lastError;
 // ---------- what to sync ----------
 // Order matters: categories first, because expenses and recurring rules reference them.
 const tablesFor = (db: AccountDb) => [
+    {
+        name: 'receipts',
+        table: db.receipts as unknown as Table<any, string>,
+        cols: ['id', 'photo', 'created_at', 'updated_at', 'deleted_at'],
+    },
     {
         name: 'debts',
         table: db.debts as unknown as Table<any, string>,
@@ -92,13 +98,14 @@ type SyncContext = {
 // ---------- push: local dirty rows -> Supabase ----------
 async function push({ db, client, userId, signal }: SyncContext, t: Cfg, legacy: boolean) {
     signal.throwIfAborted();
-    const queued = await t.table.where('dirty').equals(1).toArray();
+    const keys = await t.table.where('dirty').equals(1).primaryKeys();
     // Never mark a wallet assignment synced if the remote cannot store it.
-    const dirty = legacy ? queued.filter(row => row.wallet_id == null) : queued;
     const columns = legacy ? t.cols.filter(col => col !== 'wallet_id') : t.cols;
-    const batch = t.name === "wishlist" ? 10 : 200; // Wishlist rows may include thumbnails.
-    for (let i = 0; i < dirty.length; i += batch) {
-        const chunk = dirty.slice(i, i + batch);
+    const batch = t.name === "receipts" ? 4 : t.name === "wishlist" ? 10 : 200;
+    for (let i = 0; i < keys.length; i += batch) {
+        const rows = await t.table.bulkGet(keys.slice(i, i + batch));
+        const chunk = rows.filter(row => row?.dirty && (!legacy || row.wallet_id == null));
+        if (!chunk.length) continue;
         signal.throwIfAborted();
         const payload = chunk.map((r) => ({
             ...Object.fromEntries(columns.map((c) => [c, r[c] ?? null])),
@@ -120,6 +127,34 @@ async function push({ db, client, userId, signal }: SyncContext, t: Cfg, legacy:
     }
 }
 
+// Sync pages replay the latest timestamp, so compare metadata before downloading
+// images. Bound memory during a first sync or a large backup restore.
+async function pullReceipts({ db, client, userId, signal }: SyncContext,
+    page: { id: string; updated_at: string; deleted_at: string | null }[]) {
+    for (let i = 0; i < page.length; i += 4) {
+        const rows = page.slice(i, i + 4);
+        const local = await db.receipts.bulkGet(rows.map(r => r.id));
+        const ids = rows.filter((r, j) => {
+            const prev = local[j];
+            return !prev || (!prev.dirty && (Date.parse(prev.updated_at) !== Date.parse(r.updated_at)
+                || !!prev.deleted_at !== !!r.deleted_at));
+        }).map(r => r.id);
+        if (!ids.length) continue;
+        const { data, error } = await client.from("receipts").select("*").eq("user_id", userId)
+            .in("id", ids).abortSignal(signal);
+        if (error) throw error;
+        await db.transaction("rw", db.receipts, async () => {
+            for (const row of data) {
+                signal.throwIfAborted();
+                if (!ids.includes(row.id) || (await db.receipts.get(row.id))?.dirty) continue;
+                if (!row.deleted_at && !validPhoto(row.photo)) throw new Error("Invalid receipt photo.");
+                await db.receipts.put({ id: row.id, photo: row.deleted_at ? "" : row.photo,
+                    created_at: row.created_at, updated_at: row.updated_at, deleted_at: row.deleted_at, dirty: 0 });
+            }
+        });
+    }
+}
+
 // ---------- pull: Supabase changes -> local ----------
 async function pull({ db, client, userId, signal }: SyncContext, t: Cfg, full: boolean) {
     signal.throwIfAborted();
@@ -131,6 +166,11 @@ async function pull({ db, client, userId, signal }: SyncContext, t: Cfg, full: b
 
     for await (const data of syncPages(client, t.name, cursor, userId, signal)) {
         signal.throwIfAborted();
+        if (t.name === "receipts") {
+            await pullReceipts({ db, client, userId, signal }, data);
+            await db.meta.put({ key, value: data[data.length - 1].updated_at });
+            continue;
+        }
         await db.transaction('rw', t.table, db.meta, async () => {
             const local = await t.table.bulkGet(data.map(row => row.id));
             const updates = [];
@@ -169,7 +209,7 @@ async function syncOptional(context: SyncContext, table: Cfg, key: string, full:
 
 export async function syncOnce(context: SyncContext, full = false) {
     const { db } = context;
-    const [debts, wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
+    const [receipts, debts, wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
     const legacy = !await syncOptional(context, wallets, "wallet-sync", full);
     const supportsSubscriptions = await syncOptional(context, subscriptions, "subscription-sync", full, !legacy);
     const tables = legacy ? base : [transfers, ...base];
@@ -185,6 +225,8 @@ export async function syncOnce(context: SyncContext, full = false) {
     // Pull the expenses before showing newly synced purchases.
     const supportsWishlist = await syncOptional(context, wishlist, "wishlist-sync", full, !legacy);
     const supportsDebts = await syncOptional(context, debts, "debt-sync", full, !legacy);
+    const supportsReceipts = await syncOptional(context, receipts, "receipt-sync", full, !legacy);
+    if (!supportsReceipts && await db.receipts.where("dirty").equals(1).count()) return true;
     if (!supportsDebts && await db.debts.where("dirty").equals(1).count()) return true;
     if (!supportsWishlist && await db.wishlist.where("dirty").equals(1).count()) return true;
     if (!supportsSubscriptions && await db.subscriptions.where("dirty").equals(1).count()) return true;

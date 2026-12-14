@@ -1,3 +1,6 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import ReceiptPanel from "../receipts/ReceiptPanel";
+import type { ReceiptFields } from "../receipts/parseReceipt";
 import { useRef, useState } from "react";
 import AmountInput from "../../components/ui/AmountInput";
 import Sheet from "../../components/ui/Sheet";
@@ -37,6 +40,12 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
     const original = "kind" in editor ? editor.copy : editor.editing;
     const kind = "kind" in editor ? editor.kind : editor.editing.kind;
     const income = kind === "income";
+    const expenseId = editing?.kind === "expense" ? editing.id : undefined;
+    const stored = useLiveQuery(async () => expenseId ? (await db.receipts.get(expenseId))?.photo : null, [db, expenseId]);
+    const [receipt, setReceipt] = useState<string | null>();
+    const [receiptOpen, setReceiptOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const photo = receipt === undefined ? stored || null : receipt;
     const [amount, setAmount] = useState(original ? String(fromCents(original.amountCents)) : "");
     const [note, setNote] = useState(original?.note ?? "");
     const [date, setDate] = useState(editing?.date ?? today());
@@ -66,6 +75,15 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
         }
     }
 
+    function applyScan(fields: ReceiptFields) {
+        if (quick) changeMode();
+        if (fields.cents) setAmount(String(fromCents(fields.cents)));
+        if (fields.merchant) setNote(fields.merchant);
+        if (fields.date) setDate(fields.date);
+        setReceiptOpen(false);
+        setError("");
+    }
+
     async function save() {
         const amountCents = quick?.cents ?? parseCents(amount);
         if (!Number.isFinite(amountCents) || amountCents <= 0)
@@ -74,7 +92,7 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
 
         await saveTransaction(db, {
             walletId: wallet || null, id: editing?.id, kind, amountCents, date,
-            note: entryNote, categoryId: categoryId || null,
+            note: entryNote, categoryId: categoryId || null, receipt,
         });
         onClose();
     }
@@ -90,7 +108,7 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
             className="entry-sheet"
             title={`${title} ${kind}`}
             error={error}
-            saving={saving}
+            saving={saving || busy}
             onClose={onClose}
             onSave={() => submit(save)}
             onDelete={editing ? () => submit(remove) : undefined}
@@ -98,6 +116,16 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
         >
             <div className="entry-modes between">
                 <label className="eyebrow" htmlFor="entry-amount">{quick ? "Quick entry" : "Amount"}</label>
+                {!income && (
+                    <button type="button" className="link receipt-toggle" disabled={saving || busy}
+                        aria-expanded={receiptOpen} onClick={() => setReceiptOpen(!receiptOpen)}>
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"
+                            stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                            <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM8 8h8M8 12h6" />
+                        </svg>
+                        {receiptOpen ? "Hide receipt" : photo ? "View receipt" : "Receipt"}
+                    </button>
+                )}
                 {editing ? (
                     <button type="button" className="link" disabled={saving}
                         onClick={() => actions.duplicate(editing)}>Duplicate</button>
@@ -105,6 +133,7 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
                     <button type="button" className="link" onClick={changeMode}>{quick ? "Use form" : "Quick entry"}</button>
                 )}
             </div>
+            {receiptOpen && <ReceiptPanel photo={photo} change={setReceipt} setBusy={setBusy} apply={applyScan} />}
             {quick ? (
                 <>
                     <input id="entry-amount" autoFocus value={quickText ?? ""}
@@ -118,14 +147,15 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
                 </>
             ) : (
                 <div className="amount-field">
-                    <AmountInput id="entry-amount" ref={field} keypad={keypad} value={amount}
+                    <AmountInput id="entry-amount" ref={field} keypad={keypad && !receiptOpen} value={amount}
                         onChange={value => { setAmount(value); setError(""); }} />
                     {amount && <button className="ghost" type="button" aria-label="Clear"
                         onClick={() => { setAmount(""); setError(""); field.current?.focus(); }}>×</button>}
-                    <button type="button" className="ghost" aria-label={keypad ? "Use keyboard" : "Show keypad"}
-                        aria-pressed={keypad} onClick={() => {
+                    <button type="button" className="ghost" disabled={busy} aria-label={keypad && !receiptOpen ? "Use keyboard" : "Show keypad"}
+                        aria-pressed={keypad && !receiptOpen} onClick={() => {
                             field.current?.blur();
-                            setKeypad(!keypad);
+                            setKeypad(receiptOpen || !keypad);
+                            setReceiptOpen(false);
                             requestAnimationFrame(() => field.current?.focus());
                         }}>
                         <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor">
@@ -152,7 +182,7 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
                     {alternateDate(date) && <small>{alternateDate(date)}</small>}
                 </label>
             </div>
-            {!quick && keypad && (
+            {!quick && keypad && !receiptOpen && (
                 <AmountKeypad input={field} value={amount} onChange={value => { setAmount(value); setError(""); }} />
             )}
         </Sheet>

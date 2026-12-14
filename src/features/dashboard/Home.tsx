@@ -1,7 +1,7 @@
 import type { TransactionActions } from "../transactions/TransactionSheet";
 import Wallets from "../wallets/Wallets";
 import { spendingByCategory, summarize } from "../../domain/transactions";
-import { useCategoryLookup, useTransactions } from "../../hooks/useData";
+import { useCategoryLookup, useReceiptIds, useTransactions } from "../../hooks/useData";
 import { categoryShade, fmtCents } from "../../utils/format";
 import Flow from "../../components/brand/Flow";
 import SpendingChart from "./SpendingChart";
@@ -20,6 +20,7 @@ type Props = {
 };
 
 export default function Home({ month, setMonth, actions, onAddIncome, onSeeAll }: Props) {
+    const receipts = useReceiptIds();
     const rows = useTransactions(month) ?? [];
     const expenses = rows.filter(row => row.kind === "expense");
     const income = rows.filter(row => row.kind === "income");
@@ -55,7 +56,7 @@ export default function Home({ month, setMonth, actions, onAddIncome, onSeeAll }
                     {rows.length === 0 ? (
                         <p className="empty">Add an expense or income to see it here.</p>
                     ) : (
-                        <TransactionList compact lookup={lookup} rows={rows.slice(0, RECENT)} actions={actions} />
+                        <TransactionList receipts={receipts} compact lookup={lookup} rows={rows.slice(0, RECENT)} actions={actions} />
                     )}
                 </section>
                 <section className="panel">

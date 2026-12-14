@@ -1,3 +1,4 @@
+import { receiptIds } from "../database/receipts";
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Category } from "../database/schema";
@@ -41,6 +42,11 @@ export function useGoals() {
 export function useRules() {
     const db = useDb();
     return useLiveQuery(() => readRules(db), [db]) ?? [];
+}
+
+export function useReceiptIds() {
+    const db = useDb();
+    return useLiveQuery(() => receiptIds(db), [db]);
 }
 
 // A null month selects the entire history for Activity.

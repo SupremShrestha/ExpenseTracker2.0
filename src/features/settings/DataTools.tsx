@@ -69,9 +69,8 @@ export default function DataTools() {
             <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
                 <b>Full backup (recommended)</b>
                 <small>
-                    Includes expenses, income, wallets, transfers, subscriptions, wishlist items, debts, shared bills, categories,
-                    budgets, recurring items and goals. Restore it into the same
-                    account.
+                    Includes expenses, receipt photos, income, wallets, transfers, subscriptions, wishlist items, debts, shared bills, categories,
+                    budgets, recurring items and goals. Keep this file private and restore it into the same account.
                 </small>
                 <div style={{ display: "flex", gap: 8 }}>
                     <button
@@ -100,7 +99,7 @@ export default function DataTools() {
                 <b style={{ marginTop: 8 }}>Expenses as CSV</b>
                 <small>
                     Include a date (YYYY-MM-DD) and amount. Category, note and wallet are optional.
-                    New wallets start at zero.
+                    New wallets start at zero. Use a full backup to keep receipt photos.
                 </small>
                 <div style={{ display: "flex", gap: 8 }}>
                     <button

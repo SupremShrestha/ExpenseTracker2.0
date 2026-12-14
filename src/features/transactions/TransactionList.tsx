@@ -8,13 +8,14 @@ import type { TransactionActions } from "./TransactionSheet";
 
 type Props = {
     compact?: boolean;
+    receipts?: Set<string>;
     dailyNet?: Map<string, number>;
     lookup: ReturnType<typeof useCategoryLookup>;
     rows: Transaction[];
     actions: TransactionActions;
 };
 
-function TransactionList({ rows, actions, lookup, compact, dailyNet }: Props) {
+function TransactionList({ rows, actions, lookup, compact, dailyNet, receipts }: Props) {
     const wallets = useWallets();
     const names = new Map(wallets.map(w => [w.id, w.name]));
     const dayLabel = createDayLabel();
@@ -37,7 +38,9 @@ function TransactionList({ rows, actions, lookup, compact, dailyNet }: Props) {
                 {entries.map(row => {
                     const label = row.kind === "income" ? "Income" : lookup.catName(row.categoryId);
                     const wallet = row.paidBy ? "Paid by " + row.paidBy : wallets.length ? names.get(row.walletId ?? "") ?? "Main" : "";
-                    const detail = [row.splitId && "Your share", row.note && label, wallet, compact && dayLabel(row.date)].filter(Boolean).join(" · ");
+                    const receipt = row.kind === "expense" && receipts?.has(row.id);
+                    const detail = [receipt && "Receipt", row.splitId && "Your share", row.note && label,
+                        wallet, compact && dayLabel(row.date)].filter(Boolean).join(" · ");
                     return (
                         <TransactionRow key={`${row.kind}-${row.id}`} row={row}
                             label={label} detail={detail} actions={actions} />

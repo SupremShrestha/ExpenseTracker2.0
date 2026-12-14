@@ -5,7 +5,7 @@ import { LIST_LIMIT, selectActivity } from "./selectActivity";
 import { parseCents } from "../../domain/money";
 import { useDeferredValue, useMemo, useState } from "react";
 import type { TransactionKind } from "../../domain/transactions";
-import { useCategoryLookup, useTransactions } from "../../hooks/useData";
+import { useCategoryLookup, useReceiptIds, useTransactions } from "../../hooks/useData";
 import { fmtCents, signedAmount } from "../../utils/format";
 import MonthNav from "../../components/ui/MonthNav";
 import TransactionList from "./TransactionList";
@@ -28,8 +28,10 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
     const [filterCat, setFilterCat] = useState(""); // '' = all, 'none' = uncategorized, else id
     const [minAmt, setMinAmt] = useState("");
     const [maxAmt, setMaxAmt] = useState("");
+    const [withReceipt, setWithReceipt] = useState(false);
     const [allMonths, setAllMonths] = useState(false);
 
+    const receipts = useReceiptIds();
     const rows = useTransactions(allMonths ? null : month);
     const q = useDeferredValue(search);
     const min = parseCents(minAmt);
@@ -37,16 +39,19 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
     const invalidAmount =
         (!!minAmt && !Number.isFinite(min)) || (!!maxAmt && !Number.isFinite(max));
     const filtersActive =
-        wallet !== "all" || kind !== "all" || !!search.trim() || !!filterCat || !!minAmt || !!maxAmt;
+        withReceipt || wallet !== "all" || kind !== "all" || !!search.trim() || !!filterCat || !!minAmt || !!maxAmt;
 
     const { shown, count, incomeCents, spentCents, netCents, dailyNet } = useMemo(
-        () => selectActivity(rows ?? [], catName, {
+        () => selectActivity(withReceipt
+            ? (rows ?? []).filter(r => r.kind === "expense" && receipts?.has(r.id))
+            : rows ?? [], catName, {
             kind, wallet, search: q, category: filterCat, minCents: min, maxCents: max,
         }),
-        [rows, catName, kind, wallet, q, filterCat, min, max],
+        [rows, catName, kind, wallet, q, filterCat, min, max, withReceipt, receipts],
     );
 
     function clearFilters() {
+        setWithReceipt(false);
         setWallet("all");
         setKind("all");
         setSearch("");
@@ -84,7 +89,7 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
                 {(["all", "expense", "income"] as const).map(value => (
                     <button key={value} aria-pressed={kind === value} onClick={() => {
                         setKind(value);
-                        if (value === "income") setFilterCat("");
+                        if (value === "income") { setFilterCat(""); setWithReceipt(false); }
                     }}>
                         {{ all: "All", expense: "Expenses", income: "Income" }[value]}
                     </button>
@@ -156,6 +161,11 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
                     {invalidAmount && (
                         <small className="error">Invalid amount filters are ignored.</small>
                     )}
+                    <label className="check-line">
+                        <input type="checkbox" disabled={kind === "income"} checked={withReceipt}
+                            onChange={e => setWithReceipt(e.target.checked)} />
+                        Only expenses with receipts
+                    </label>
                     <label
                         style={{
                             display: "flex",
@@ -186,7 +196,7 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
                             {filtersActive ? "No matches." : "No transactions to show."}
                         </p>
                     )}
-                    <TransactionList lookup={lookup} dailyNet={dailyNet} rows={shown} actions={actions} />
+                    <TransactionList receipts={receipts} lookup={lookup} dailyNet={dailyNet} rows={shown} actions={actions} />
                     {count > LIST_LIMIT && (
                         <p className="muted small center">
                             Showing the newest {LIST_LIMIT} of {count}. Narrow

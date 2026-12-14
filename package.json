@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.119.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "jspdf": "^4.2.1",
@@ -23,6 +24,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.10.1",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0",
     "write-excel-file": "^4.1.13"
   },
   "devDependencies": {

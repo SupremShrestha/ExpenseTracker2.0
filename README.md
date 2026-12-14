@@ -5,6 +5,7 @@ An offline-first personal finance app for recording expenses and income, trackin
 ## Features
 
 - **Expenses:** Record an amount, date, note, and category. Add, edit, or delete entries from Home or Activity.
+- **Receipts** attach a photo to an expense, scan printed text on the device and review suggested fields before saving.
 - **Income and savings:** Log income by date and source. Home summarizes monthly income, spending, saved amount, and savings rate.
 - **Categories and budgets:** Create and color categories, set monthly limits, and review budget progress.
 - **Activity** combines spending and income in a dated history. Search notes, income sources and categories, or filter by type, month, wallet and amount.
@@ -38,6 +39,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 7 | Wishlist, savings allocations and purchase planning | Implemented |
 | 8 | Borrowing, lending, shared bills and settlements | Implemented |
 | 9 | Cash flow forecasts, wallet projections and daily spending estimates | Implemented |
+| 10 | Receipt photos, on-device OCR and receipt search | Implemented |
 
 ## Technology
 
@@ -83,7 +85,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 
 ## Supabase setup
 
-The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration) and [debts migration](#debts-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
+The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration), [debts migration](#debts-migration) and [receipts migration](#receipts-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
 
 For a new Supabase project, open **SQL Editor** and run the following schema and policies. If you already created tables, check that they contain the same columns and types before applying policies; `CREATE TABLE IF NOT EXISTS` does not alter an existing table.
 
@@ -204,6 +206,10 @@ After subscriptions, run [202612130003_wishlist.sql](supabase/migrations/2026121
 
 Run [202612140001_debts.sql](supabase/migrations/202612140001_debts.sql) in the Supabase SQL Editor after the previous migrations. It adds a table for loans, shared bills and individual payments with owner policies and a sync index. The app stores these entries on the current device until the table exists. Select the sync indicator after applying the migration. Existing tables and entries are preserved.
 
+### Receipts migration
+
+Run [202612140002_receipts.sql](supabase/migrations/202612140002_receipts.sql) in the Supabase SQL Editor. This adds an owner-scoped table for compressed receipt images, indexed for sync. Photos stay on the device until the migration is applied. Select the sync indicator to upload queued photos. No storage bucket or OCR API key is needed.
+
 ### Authentication settings
 
 In the Supabase dashboard:
@@ -267,6 +273,14 @@ Open **Insights → Forecast** and choose 7, 30 or 90 days starting today. Drag 
 - **Reports** defaults to the selected month. Choose a week (Sunday through Saturday), year or custom range to change the preview. Both endpoints are included. Statements use every recorded entry across all wallets for those dates, including future-dated records. Unposted scheduled entries are excluded. Transfers appear separately and never change income or spending.
 - **Download PDF** creates a printable statement. The browser renders cells with characters outside ASCII using device fonts, so those cells are images in the PDF. **Download Excel** creates a workbook with Summary, Transactions, Transfers and Debt activity sheets, including numeric amounts and filterable rows. Both downloads are generated on the device using the locally available data. Sync first to include recent edits from other devices.
 
+### Receipt photos and scanning
+
+1. Open **Add expense** or edit an expense. Select **Receipt** to take a photo on a supported device or choose a JPEG, PNG or WebP up to 12 MB. Each expense can have one compressed photo. Keep the original separately if you need a full-resolution copy.
+2. Optionally select **Scan**. The scanner uses Tesseract.js with the English model. It looks for a merchant, a labeled total and a Gregorian date with a four-digit year, using day-first order for local dates. Use a well-lit, upright photo. Review the suggested fields and select **Apply these fields** to replace the matching form values. You can edit them before saving.
+3. In **Activity → Filters**, choose **Only expenses with receipts**. Open a result and select **View receipt** to enlarge, replace or remove the attachment. Save changes to confirm. Duplicating expenses leaves the photo behind. Undoing a deletion restores the photo with the expense.
+
+Recognition runs locally after the app finishes caching its scanner files. Photos sync to the signed-in account when available. Raw OCR text is temporary. Full JSON backups include receipt photos and should be kept private. CSV, PDF and Excel files exclude the images.
+
 ### Mobile entry and shortcuts
 
 - Open **Add expense** or **Add income**. Touch devices up to 840 pixels wide start with the number pad. Use the nine-dot control to switch between the pad and your keyboard.
@@ -282,7 +296,7 @@ Use **Settings → Backup & restore** before clearing browser data or moving to 
 
 ### Full JSON backup
 
-The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
+The recommended backup contains active expenses, receipt photos, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
 
 ### Expense CSV
 
@@ -313,7 +327,7 @@ The sign-in screen loads first. Account data and navigation load once the app id
 
 ## Testing changes
 
-Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, forecast balances and shortfalls, statement totals, validation and backup restores.
+Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, forecast balances and shortfalls, receipt parsing and sync, statement totals, validation and backup restores.
 
 Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. On a machine with Google Chrome installed, you can use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead.
 
@@ -331,6 +345,7 @@ src/
     auth/                Login, recovery and offline account selection
     dashboard/           Overview and weekly spending chart
     transactions/        Expenses, income, activity filters and lists
+    receipts/            Image preparation, OCR and review
     insights/            Spending comparisons, budgets, charts, calendar and reports
     planning/            Wishlist, subscriptions, recurring rules and savings goals
     debts/               Loans, split bills and payment history
