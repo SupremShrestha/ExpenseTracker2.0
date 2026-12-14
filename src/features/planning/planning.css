@@ -1,6 +1,6 @@
 .view-plan { max-width: 800px; overflow-wrap: anywhere }
 .plan-tabs {
-    display: grid; grid-template-columns: 1fr 1fr 1.45fr 1.15fr; gap: 3px; padding: 4px;
+    display: grid; grid-template-columns: .9fr 1fr .9fr 1.5fr 1.15fr; gap: 3px; padding: 4px;
     border-radius: 15px; border: 1px solid var(--border); background: var(--surface-2);
 }
 .plan-tabs button {
@@ -83,8 +83,10 @@
     .wish-sheet .entry-fields input, .wish-sheet .entry-fields select { padding-inline: 6px }
     .wish-totals b { font-size: 1.03rem }
 }
-@media (max-width: 360px) {
-    .plan-tabs { grid-template-columns: 1fr 1fr }
+@media (max-width: 460px) {
+    .plan-tabs { display: flex; flex-wrap: wrap }
+    .plan-tabs button { flex: 1 0 28%; font-size: .83rem; padding: 10px 4px }
+    .plan-tabs button:nth-child(n+4) { flex-basis: 40% }
 }
 
 .goal-summary { margin-block: 18px }

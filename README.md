@@ -9,6 +9,7 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Categories and budgets:** Create and color categories, set monthly limits, and review budget progress.
 - **Activity** combines spending and income in a dated history. Search notes, income sources and categories, or filter by type, month, wallet and amount.
 - **Wallets** track balances for cash, bank accounts and other payment methods. Record transfers without changing income, spending or savings rates.
+- **Debts and shared bills** track borrowing, lending, personal shares, due dates and partial or full repayments.
 - **Wishlist** tracks purchase targets, photos, links, prices and savings. Preview wallet balances and upcoming commitments before recording a purchase.
 - **Subscriptions** track monthly, quarterly and yearly renewals, annual costs and average monthly costs. Export upcoming renewals to a calendar app.
 - **Notifications** show category budget milestones and upcoming payments in Khata, with optional device alerts.
@@ -34,6 +35,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 5 | Smarter insights, financial calendar and downloadable reports | Implemented |
 | 6 | Notifications, subscriptions and Nepal-specific features | Implemented |
 | 7 | Wishlist, savings allocations and purchase planning | Implemented |
+| 8 | Borrowing, lending, shared bills and settlements | Implemented |
 
 ## Technology
 
@@ -79,7 +81,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 
 ## Supabase setup
 
-The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration) and [wishlist migration](#wishlist-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
+The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration) and [debts migration](#debts-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
 
 For a new Supabase project, open **SQL Editor** and run the following schema and policies. If you already created tables, check that they contain the same columns and types before applying policies; `CREATE TABLE IF NOT EXISTS` does not alter an existing table.
 
@@ -186,7 +188,7 @@ The client uses UUID IDs and `updated_at` timestamps to synchronize rows. Delete
 
 Run [202612130001_wallets.sql](supabase/migrations/202612130001_wallets.sql) in the Supabase SQL Editor after the base schema. This applies to new and existing projects. It adds two tables with owner policies and a nullable `wallet_id` on expenses, income and recurring rules. It preserves existing rows. The built-in Main wallet is represented by a missing or null wallet ID.
 
-The browser automatically upgrades local storage to version 7. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
+The browser automatically upgrades local storage to version 8. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
 
 ### Subscriptions migration
 
@@ -195,6 +197,10 @@ After the wallet migration, run [202612130002_subscriptions.sql](supabase/migrat
 ### Wishlist migration
 
 After subscriptions, run [202612130003_wishlist.sql](supabase/migrations/202612130003_wishlist.sql) in the Supabase SQL Editor. This adds the wishlist table, owner policies and a sync index. Until then, wishlist items remain on the current device. Recorded purchases still sync as ordinary expenses. Keep a full JSON backup and select the sync indicator after running the migration.
+
+### Debts migration
+
+Run [202612140001_debts.sql](supabase/migrations/202612140001_debts.sql) in the Supabase SQL Editor after the previous migrations. It adds a table for loans, shared bills and individual payments with owner policies and a sync index. The app stores these entries on the current device until the table exists. Select the sync indicator after applying the migration. Existing tables and entries are preserved.
 
 ### Authentication settings
 
@@ -209,13 +215,21 @@ In the Supabase dashboard:
 After signing in, use the bottom navigation:
 
 - **Home:** Change the displayed month, see total expenses grouped by category, review recent transactions, and add income. Select **Add expense** to record spending, or **View income** to edit a payment. Use the arrows on Daily spending to browse seven-day periods within the month. Select a bar to see a single day’s amount and select it again to return to the seven-day total.
-- **Wallets** appear on Home. Choose **+ Wallet** to enter a name and an opening balance, or select a custom wallet to edit it. Main starts at zero and includes all previous entries. Balances include all recorded dates regardless of the month shown. Use **Transfer** to move money and **Transfers** to review or reverse it. Move linked entries, wishlist items, subscriptions and recurring rules and remove linked transfers before deleting a wallet.
-- **Activity** shows income, expenses and net change for the selected month or all months. Select any row to edit or delete it. The list displays the newest 200 matches. Totals include every match. Selecting a wallet also sets the default wallet for new entries from Activity.
+- **Wallets** appear on Home. Choose **+ Wallet** to enter a name and an opening balance, or select a custom wallet to edit it. Main starts at zero and includes all previous entries. Balances include all recorded dates regardless of the month shown. Use **Transfer** to move money and **Transfers** to review or reverse it. Wallets linked to a loan, shared bill or payment stay available for its history. Move other linked entries, wishlist items, subscriptions and recurring rules and remove linked transfers before deleting a wallet.
+- **Activity** shows income, expenses and net change for the selected month or all months. Select an ordinary row to edit or delete it. Select a shared expense to open its bill in Plan. The list displays the newest 200 matches. Totals include every match. Selecting a wallet also sets the default wallet for new entries from Activity.
 - **Insights** includes Summary, Calendar and Reports. Set monthly budgets under **Settings → Categories**.
-- **Plan** has four sections for Goals, Wishlist, Subscriptions and Recurring. The selected section persists in the current tab.
+- **Plan** has five sections for Goals, Wishlist, Debts, Subscriptions and Recurring. The selected section persists in the current tab.
 - **Settings:** Change the theme, manage categories and their budgets, back up or restore data, and sign out.
 
 The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes** or **Sync error**. Opening the app, reconnecting, or selecting the indicator checks the full account history for late uploads from offline devices. Routine background checks only fetch recent changes. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
+
+### Debts and shared bills
+
+- Open **Plan → Debts → + Loan**. Choose **I lent** or **I borrowed**, the person, date, amount, wallet and optional due date. Recording a loan updates the wallet immediately. Loans and repayments are separate from income and spending. These records are private to the account. Khata does not send requests or transfer money.
+- Choose **Split bill** and enter the full amount once. Add friends and choose **Equal split** or **Custom amounts**. Equal splits distribute extra cents starting with you, then in list order. Custom splits assign you the remainder. Each share must be positive.
+- If you paid, your wallet covers the whole bill. Each friend owes their share. If a friend paid, Khata tracks only what you owe the payer and updates your wallet when you settle. In both cases, Activity, budgets and spending totals include only your own share. Entering the same bill again as an expense would double count it.
+- Search for a name or bill, then choose **Settle** to record a full or partial payment in any wallet. **Payment history → Undo** reverses a payment. Undo all payments before editing or deleting the original. Concurrent payments recorded offline on different devices can exceed a balance after syncing. The bill flags excess payments for review.
+- Upcoming amounts appear in Calendar and the notification bell. Overdue balances are labeled in Plan. The wishlist preview includes repayments you owe in the next 30 days. PDF and Excel statements show actual debt and bill movements separately from personal spending. CSV contains only your share as an expense. Use JSON to preserve the complete debt and settlement history.
 
 ### Wishlist and purchase planning
 
@@ -240,7 +254,7 @@ The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes**
 - **Summary** compares spending through today with the same dates in the previous month, stopping at that month's last day. Past months use complete months. The month-end estimate multiplies the daily average so far by the number of days in the month. Days without recorded spending count toward the average. This estimate does not model future payments.
 - **Calendar** shows daily spending by shade. Select a day for its income, spending, net change, transfers and scheduled entries. Create monthly rules in **Plan** to see upcoming payments. A rule due on the 31st falls on the last day of a shorter month.
 - **Reports** defaults to the selected month. Choose a week (Sunday through Saturday), year or custom range to change the preview. Both endpoints are included. Statements use every recorded entry across all wallets for those dates, including future-dated records. Unposted scheduled entries are excluded. Transfers appear separately and never change income or spending.
-- **Download PDF** creates a printable statement. The browser renders cells with characters outside ASCII using device fonts, so those cells are images in the PDF. **Download Excel** creates a workbook with Summary, Transactions and Transfers sheets, including numeric amounts and filterable rows. Both downloads are generated on the device using the locally available data. Sync first to include recent edits from other devices.
+- **Download PDF** creates a printable statement. The browser renders cells with characters outside ASCII using device fonts, so those cells are images in the PDF. **Download Excel** creates a workbook with Summary, Transactions, Transfers and Debt activity sheets, including numeric amounts and filterable rows. Both downloads are generated on the device using the locally available data. Sync first to include recent edits from other devices.
 
 ### Mobile entry and shortcuts
 
@@ -257,7 +271,7 @@ Use **Settings → Backup & restore** before clearing browser data or moving to 
 
 ### Full JSON backup
 
-The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions and wishlist items including thumbnails. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
+The recommended backup contains active expenses, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
 
 ### Expense CSV
 
@@ -308,6 +322,7 @@ src/
     transactions/        Expenses, income, activity filters and lists
     insights/            Spending comparisons, budgets, charts, calendar and reports
     planning/            Wishlist, subscriptions, recurring rules and savings goals
+    debts/               Loans, split bills and payment history
     notifications/       Budget and renewal alerts, read state and device delivery
     settings/            Preferences, category management and backup controls
     wallets/             Wallet balances, transfers and wallet selection

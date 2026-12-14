@@ -1,3 +1,4 @@
+import { validDebt } from "../../database/debts.ts";
 import { validWish } from "../../database/wishlist.ts";
 import { validSubscription } from "../../database/subscriptions.ts";
 import { MAX_CENTS } from "../../domain/money.ts";
@@ -20,6 +21,12 @@ const backupSets = (db: AccountDb): SetDef[] => [
         table: db.wallets as unknown as Table<any, string>,
         valid: r => isStr(r.name) && !!r.name.trim() && r.name.trim().toLowerCase() !== "main"
             && Number.isSafeInteger(r.opening_cents) && Math.abs(r.opening_cents) <= MAX_CENTS,
+        fix: r => r,
+    },
+    {
+        key: "debts",
+        table: db.debts as unknown as Table<any, string>,
+        valid: validDebt,
         fix: r => r,
     },
     {

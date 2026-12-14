@@ -107,7 +107,21 @@ export interface Wish extends SyncRecord {
   cooling: boolean;
 }
 
+export interface DebtEntry extends SyncRecord {
+  kind: 'lent' | 'borrowed' | 'split' | 'settlement';
+  parent_id: string | null;
+  person: string; // Split payer, empty when the user paid
+  amount_cents: number;
+  recorded_on: string;
+  due_on: string | null;
+  note: string;
+  wallet_id: string | null;
+  category_id: string | null;
+  shares: string; // Serialized shares of the other participants
+}
+
 export type AccountDb = Dexie & {
+  debts: EntityTable<DebtEntry, 'id'>;
   wishlist: EntityTable<Wish, 'id'>;
   subscriptions: EntityTable<Subscription, 'id'>;
   wallets: EntityTable<Wallet, 'id'>;
@@ -177,6 +191,9 @@ function createDb(name: string) {
   });
   db.version(7).stores({
     wishlist: 'id, wallet_id, target_on, position, updated_at, dirty',
+  });
+  db.version(8).stores({
+    debts: 'id, kind, parent_id, recorded_on, wallet_id, category_id, updated_at, dirty',
   });
   return db;
 }

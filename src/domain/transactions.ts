@@ -9,6 +9,8 @@ export type Transaction = {
     note: string;
     amountCents: number;
     walletId: string | null;
+    splitId?: string;
+    paidBy?: string;
 } & (
     | { kind: "expense"; categoryId: string | null }
     | { kind: "income"; categoryId: null }

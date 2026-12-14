@@ -1,3 +1,4 @@
+import { cashFlows, readDebts } from "./debts.ts";
 import { readWishlist } from "./wishlist.ts";
 import { nextRenewal, readSubscriptions } from "./subscriptions.ts";
 import Dexie from "dexie";
@@ -18,9 +19,9 @@ export type Statement = Awaited<ReturnType<typeof readStatement>>;
 // Every figure and label in one export comes from the same read snapshot.
 export async function readStatement(db: AccountDb, range: DateRange) {
     if (!validRange(range)) throw new RangeError("Invalid statement dates");
-    return db.transaction("r", [db.expenses, db.income, db.transfers, db.wallets, db.categories], async () => {
-        const [rows, categories, wallets, transfers] = await Promise.all([
-            readTransactions(db, range), readCategories(db), readWallets(db),
+    return db.transaction("r", [db.expenses, db.income, db.transfers, db.wallets, db.categories, db.debts], async () => {
+        const [rows, categories, wallets, debts, transfers] = await Promise.all([
+            readTransactions(db, range), readCategories(db), readWallets(db), readDebts(db),
             db.transfers.where("transferred_on").between(range.start, range.end, true, true).toArray(),
         ]);
         const names = new Map(categories.map(c => [c.id, c.name]));
@@ -33,9 +34,16 @@ export async function readStatement(db: AccountDb, range: DateRange) {
             categories: [...breakdown].sort((a, b) => b[1] - a[1])
                 .map(([id, cents]) => ({ name: category(id), cents })),
             entries: rows.reverse().map(row => ({
-                ...row, wallet: wallet(row.walletId),
+                ...row, wallet: row.paidBy ? "Paid by " + row.paidBy : wallet(row.walletId),
+                note: row.splitId ? row.note + " (your share)" : row.note,
                 category: row.kind === "income" ? "Income" : category(row.categoryId),
             })),
+            cash: cashFlows(debts)
+                .filter(({ row }) => row.recorded_on >= range.start && row.recorded_on <= range.end)
+                .map(({ row, label, change }) => ({
+                    id: row.id, date: row.recorded_on, wallet: wallet(row.wallet_id),
+                    name: row.person || row.note, label, change,
+                })).sort((a, b) => a.date.localeCompare(b.date)),
             transfers: transfers.filter(r => !r.deleted_at).map(r => ({
                 id: r.id, date: r.transferred_on, from: wallet(r.from_wallet_id),
                 to: wallet(r.to_wallet_id), amountCents: r.amount_cents,
@@ -48,8 +56,8 @@ export async function readStatement(db: AccountDb, range: DateRange) {
 // different date or soft-deleted. Previewing a month never writes anything.
 export async function readSchedule(db: AccountDb, month: string, today: string) {
     if (month < today.slice(0, 7)) return [];
-    const [rules, subscriptions, wishes] = await Promise.all([
-        readRules(db), readSubscriptions(db), readWishlist(db, month),
+    const [rules, subscriptions, wishes, debts] = await Promise.all([
+        readRules(db), readSubscriptions(db), readWishlist(db, month), readDebts(db),
     ]);
     const due = rules.map(rule => ({ rule, date: dueDate(month, rule.day_of_month) }))
         .filter(({ rule, date }) => date >= today && date >= rule.starts_on);
@@ -60,7 +68,18 @@ export async function readSchedule(db: AccountDb, month: string, today: string) 
             note: item.name, category: "Wishlist target", amountCents: item.price_cents, wallet: "",
         }];
     });
-    if (!due.length && !subscriptions.length) return targets.sort((a, b) => a.date.localeCompare(b.date));
+    const repayments = debts.flatMap(({ entry, owedToMe, accounts }) => {
+        const date = entry.due_on;
+        if (!date?.startsWith(month) || date < today) return [];
+        return accounts.flatMap((p, i) => p.remaining > 0 ? [{
+            id: "debt:" + entry.id + ":" + i, date, source: "debt" as const,
+            kind: owedToMe ? "income" as const : "expense" as const,
+            category: owedToMe ? "Payment expected" : "Repayment due",
+            note: p.name, wallet: "", amountCents: p.remaining,
+        }] : []);
+    });
+    if (!due.length && !subscriptions.length)
+        return [...targets, ...repayments].sort((a, b) => a.date.localeCompare(b.date));
     const ids = await Dexie.waitFor(Promise.all(due.map(({ rule }) => occurrenceId(rule.id, month))));
     const [expenses, income, wallets, categories] = await Promise.all([
         db.expenses.bulkGet(ids), db.income.bulkGet(ids), readWallets(db), readCategories(db),
@@ -83,5 +102,5 @@ export async function readSchedule(db: AccountDb, month: string, today: string) 
             wallet: wallets.find(w => w.id === s.wallet_id)?.name ?? "Main",
         }];
     });
-    return [...recurring, ...renewals, ...targets].sort((a, b) => a.date.localeCompare(b.date));
+    return [...recurring, ...renewals, ...targets, ...repayments].sort((a, b) => a.date.localeCompare(b.date));
 }

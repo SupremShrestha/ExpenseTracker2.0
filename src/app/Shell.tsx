@@ -108,10 +108,16 @@ export default function Shell({
         };
     }, []);
     const [month, setMonth] = useState(() => today().slice(0, 7)); // 'YYYY-MM'
+    const [focusDebt, setFocusDebt] = useState<string>();
     const [sheet, setSheet] = useState<Editor | null>(null);
     const { remove, feedback } = useUndoDelete();
     const actions = useMemo<TransactionActions>(() => ({
-        edit: editing => setSheet({ editing }),
+        edit: editing => {
+            if (editing.splitId) {
+                setFocusDebt(editing.splitId);
+                window.location.hash = "/plan";
+            } else setSheet({ editing });
+        },
         duplicate: copy => setSheet({ editing: null, kind: copy.kind, copy }),
         remove,
     }), [remove]);
@@ -142,7 +148,7 @@ export default function Shell({
                                     key={t.route}
                                     aria-current={route === t.route ? "page" : undefined}
                                     className={`tab ${route === t.route ? "on" : ""}`}
-                                    onClick={() => go(t.route)}
+                                    onClick={() => { setFocusDebt(undefined); go(t.route); }}
                                 >
                                     <Icon route={t.route} />
                                     {t.label}
@@ -185,7 +191,7 @@ export default function Shell({
                 {route === "insights" && (
                     <Insights date={date} month={month} setMonth={setMonth} />
                 )}
-                {route === "plan" && <LazySection><Plan date={date} /></LazySection>}
+                {route === "plan" && <LazySection><Plan date={date} focusId={focusDebt} /></LazySection>}
                 {route === "settings" && (
                     <LazySection>
                         <Settings email={email} onSignOut={onSignOut} />

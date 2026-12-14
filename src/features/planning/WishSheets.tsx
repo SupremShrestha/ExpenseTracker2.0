@@ -184,7 +184,7 @@ export function PurchasePreview({ item, date, close, purchased }: Props & { date
                     {(balance < price || left < 0) && <strong className="danger small">
                         {balance < price ? "This wallet would go negative." : "This purchase would use money reserved for other plans or bills."}
                     </strong>}
-                    <small>Counts expenses, subscriptions and recurring bills separately through {plan.end}. Excludes future income.</small>
+                    <small>Counts expenses, subscriptions, debt repayments and recurring bills separately through {plan.end}. Excludes future income.</small>
                     <div className="saving-pace">
                         <b>{estimate.months === 0 ? "Fully saved" : fmtCents(estimate.remaining) + " left to save"}</b>
                         {estimate.remaining > 0 && <small>{estimate.months === null

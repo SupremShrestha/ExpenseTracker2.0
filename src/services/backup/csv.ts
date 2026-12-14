@@ -1,3 +1,5 @@
+import { readExpenses } from "../../database/queries.ts";
+import { fromCents } from "../../domain/money.ts";
 import { parseAmount, isDate } from "../../utils/validation.ts";
 import type { AccountDb, Category, Expense, Wallet } from "../../database/schema";
 import { today } from "../../utils/dates.ts";
@@ -52,10 +54,17 @@ const dupKey = (
     wallet: string | null,
 ) => `${wallet ?? ""}|${date}|${amount.toFixed(2)}|${catId ?? ""}|${note}`;
 
+async function expenseRows(db: AccountDb) {
+    return (await readExpenses(db, null)).reverse().map(row => ({
+        spent_on: row.date, amount: fromCents(row.amountCents), category_id: row.categoryId,
+        note: row.note, wallet_id: row.walletId,
+    }));
+}
+
 export async function exportCsv(db: AccountDb) {
     const [cats, exps, wallets] = await Promise.all([
         db.categories.filter((c) => !c.deleted_at).toArray(),
-        db.expenses.filter((e) => !e.deleted_at).sortBy("spent_on"),
+        expenseRows(db),
         db.wallets.filter(w => !w.deleted_at).toArray(),
     ]);
     const name = (id: string | null) =>
@@ -104,7 +113,7 @@ export async function importCsv(db: AccountDb, text: string) {
         invalid = 0,
         newCats = 0;
 
-    await db.transaction("rw", db.expenses, db.categories, db.wallets, async () => {
+    await db.transaction("rw", db.expenses, db.categories, db.wallets, db.debts, async () => {
         const t = new Date().toISOString();
         const wallets = await db.wallets.filter(w => !w.deleted_at).toArray();
         const walletIds = new Map(wallets.map(w => [w.name.trim().toLowerCase(), w.id]));
@@ -116,9 +125,7 @@ export async function importCsv(db: AccountDb, text: string) {
 
         // Duplicates are checked against what's already in the app, so
         // importing the same file twice doesn't double everything.
-        const existing = await db.expenses
-            .filter((e) => !e.deleted_at)
-            .toArray();
+        const existing = await expenseRows(db);
         const seen = new Set(
             existing.map((e) =>
                 dupKey(e.spent_on, e.amount, e.category_id, e.note, e.wallet_id ?? null),

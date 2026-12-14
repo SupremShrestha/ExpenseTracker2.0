@@ -230,7 +230,7 @@ test("upgrading a v3 account preserves pending recurring expenses and their IDs"
     legacy.close();
 
     const db = await open(t, user);
-    assert.equal(db.verno, 7);
+    assert.equal(db.verno, 8);
     assert.deepEqual(await db.recurring.toArray(), [{ ...rule, kind: "expense" }]);
 });
 
@@ -330,4 +330,40 @@ test("wishlist waits for its migration and links to purchases on another device"
     assert.equal(row.item.price_cents, 8500);
     assert.equal(row.payment.amount, 80);
     assert.equal(row.payment.id, id);
+});
+
+test("debt sync preserves separate payments while an earlier schema still syncs expenses", async t => {
+    const { saveDebt, settleDebt, readDebts } = await import("../src/database/debts.ts");
+    const source = await open(t);
+    const target = await open(t);
+    const id = await saveDebt(source, {
+        kind: "borrowed", parent_id: null, person: "Maya", amount_cents: 14000, recorded_on: today(),
+        due_on: null, note: "", wallet_id: null, category_id: null, shares: "[]",
+    });
+    await settleDebt(source, id, "Maya", 4500, today(), null);
+    await addExpense(source, { amount: 20 });
+    const server = new Map();
+    let migrated = false;
+    const fetch = async (url, options) => {
+        const table = new URL(url).pathname.split("/").pop();
+        if (table === "debts" && !migrated)
+            return Response.json({ code: "PGRST205", message: "missing table" }, { status: 404 });
+        if (options.method === "POST") {
+            server.set(table, JSON.parse(options.body));
+            return new Response(null, { status: 201 });
+        }
+        return Response.json(server.get(table) ?? []);
+    };
+    const sync = context(source, "owner", fetch);
+    assert.equal(await syncOnce(sync), true);
+    assert.equal(await source.debts.where("dirty").equals(1).count(), 2);
+    assert.equal(server.get("expenses")[0].amount, 20);
+    migrated = true;
+    assert.equal(await syncOnce(sync), false);
+    assert.equal(await source.debts.where("dirty").equals(1).count(), 0);
+    await syncOnce(context(target, "owner", fetch), true);
+    const [row] = await readDebts(target);
+    assert.equal(row.outstanding, 9500);
+    assert.equal(row.payments.length, 1);
+    assert.equal(row.payments[0].parent_id, id);
 });

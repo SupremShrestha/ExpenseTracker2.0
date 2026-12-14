@@ -27,7 +27,7 @@ export default function Reports({ month, today }: { month: string; today: string
     }
     const range = dates();
     const statement = useStatement(range);
-    const empty = !statement || !(statement.entries.length || statement.transfers.length);
+    const empty = !statement || !(statement.entries.length || statement.transfers.length || statement.cash.length);
 
     async function download(format: Format) {
         if (!statement || busy || empty) return;
@@ -96,6 +96,7 @@ export default function Reports({ month, today }: { month: string; today: string
                             <p className="small muted">
                                 {statement.entries.length} transaction{statement.entries.length === 1 ? "" : "s"} · {" "}
                                 {statement.transfers.length} transfer{statement.transfers.length === 1 ? "" : "s"} listed separately
+                                {statement.cash.length > 0 && " · Debt activity included separately"}
                             </p>
                         )}
                     </>

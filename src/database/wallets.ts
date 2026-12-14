@@ -1,4 +1,5 @@
 import type { AccountDb, Transfer } from "./schema";
+import { cashFlows, readDebts } from "./debts.ts";
 import { MAX_CENTS, toCents } from "../domain/money.ts";
 import { isDate } from "../utils/validation.ts";
 
@@ -8,11 +9,11 @@ export function readWallets(db: AccountDb) {
 
 // Main is represented by null across devices, including records saved before v5.
 export function readBalances(db: AccountDb, through?: string) {
-    return db.transaction("r", [db.wallets, db.expenses, db.income, db.transfers], async () => {
+    return db.transaction("r", [db.wallets, db.expenses, db.income, db.transfers, db.debts], async () => {
         const balances = new Map<string | null, number>([[null, 0]]);
-        const [wallets, expenses, income, transfers] = await Promise.all([
+        const [wallets, expenses, income, transfers, debts] = await Promise.all([
             readWallets(db), db.expenses.toArray(), db.income.toArray(),
-            db.transfers.orderBy("transferred_on").toArray(),
+            db.transfers.orderBy("transferred_on").toArray(), readDebts(db),
         ]);
         for (const wallet of wallets) balances.set(wallet.id, wallet.opening_cents);
         function change(id: string | null, delta: number) {
@@ -21,6 +22,9 @@ export function readBalances(db: AccountDb, through?: string) {
         }
         for (const r of expenses) if (!r.deleted_at && (!through || r.spent_on <= through)) change(r.wallet_id ?? null, -toCents(r.amount));
         for (const r of income) if (!r.deleted_at && (!through || r.received_on <= through)) change(r.wallet_id ?? null, toCents(r.amount));
+        for (const { row, change: delta } of cashFlows(debts)) {
+            if (!through || row.recorded_on <= through) change(row.wallet_id, delta);
+        }
         const active = transfers.filter(r => !r.deleted_at && (!through || r.transferred_on <= through)).reverse();
         for (const r of active) {
             change(r.from_wallet_id, -r.amount_cents);
@@ -51,11 +55,13 @@ export function saveWallet(db: AccountDb, name: string, cents: number, id?: stri
 }
 
 export function deleteWallet(db: AccountDb, id: string) {
-    return db.transaction("rw", [db.wallets, db.expenses, db.income, db.subscriptions, db.recurring, db.transfers, db.wishlist], async () => {
+    return db.transaction("rw", [db.wallets, db.expenses, db.income, db.subscriptions, db.recurring, db.transfers, db.wishlist, db.debts], async () => {
         for (const table of [db.expenses, db.income, db.subscriptions, db.recurring]) {
             if (await table.where("wallet_id").equals(id).and(r => !r.deleted_at).first())
                 throw new Error("Move this wallet’s entries, subscriptions and recurring rules before deleting it.");
         }
+        if (await db.debts.where("wallet_id").equals(id).and(r => !r.deleted_at).first())
+            throw new Error("This wallet has a loan, split bill or repayment in its history.");
         const wishes = await db.wishlist.where("wallet_id").equals(id).and(w => !w.deleted_at).primaryKeys();
         for (const expense of await db.expenses.bulkGet(wishes)) {
             if (!expense || expense.deleted_at) throw new Error("Change the preferred wallet on your wishlist first.");

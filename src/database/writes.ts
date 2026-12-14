@@ -131,7 +131,7 @@ export async function updateCategory(
 // Uncategorized, and are marked dirty so that change syncs everywhere.
 export async function deleteCategory(db: AccountDb, id: string) {
   const t = now();
-  await db.transaction('rw', db.categories, db.expenses, db.recurring, async () => {
+  await db.transaction('rw', db.categories, db.expenses, db.recurring, db.debts, async () => {
     await db.expenses
       .where('category_id')
       .equals(id)
@@ -139,6 +139,8 @@ export async function deleteCategory(db: AccountDb, id: string) {
     await db.recurring
       .where('category_id')
       .equals(id)
+      .modify({ category_id: null, updated_at: t, dirty: 1 });
+    await db.debts.where("category_id").equals(id)
       .modify({ category_id: null, updated_at: t, dirty: 1 });
     await db.categories.update(id, { deleted_at: t, updated_at: t, dirty: 1 });
   });

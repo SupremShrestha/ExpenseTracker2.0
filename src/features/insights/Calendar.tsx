@@ -26,11 +26,12 @@ export default function Calendar({ month, today }: { month: string; today: strin
 
     const entries = byDate(statement.entries);
     const transfers = byDate(statement.transfers);
+    const cash = byDate(statement.cash);
     const upcoming = byDate(schedule);
     const dates = monthDays(month);
     const offset = new Date(dates[0] + "T00:00:00").getDay();
     const active = selected || (today.startsWith(month) ? today
-        : dates.find(date => entries.has(date) || transfers.has(date) || upcoming.has(date)) ?? dates[0]);
+        : dates.find(date => entries.has(date) || cash.has(date) || transfers.has(date) || upcoming.has(date)) ?? dates[0]);
     const days = dates.map(date => {
         let spent = 0, income = 0;
         for (const row of entries.get(date) ?? []) {
@@ -41,6 +42,7 @@ export default function Calendar({ month, today }: { month: string; today: strin
     });
     const peak = Math.max(1, ...days.map(day => day.spent));
     const posted = entries.get(active) ?? [];
+    const payments = cash.get(active) ?? [];
     const moves = transfers.get(active) ?? [];
     const due = upcoming.get(active) ?? [];
     const day = days[Number(active.slice(-2)) - 1];
@@ -51,7 +53,7 @@ export default function Calendar({ month, today }: { month: string; today: strin
                 {days.map(({ date, income, spent }, index) => {
                     const planned = upcoming.has(date);
                     const bs = alternateDate(date);
-                    const transfer = transfers.has(date);
+                    const transfer = transfers.has(date) || cash.has(date);
                     // Skip middle grays to keep the day readable in both themes.
                     const intensity = spent / peak;
                     const shade = !spent ? 0 : intensity < .5 ? 12 + intensity * 40 : 52 + intensity * 30;
@@ -59,7 +61,7 @@ export default function Calendar({ month, today }: { month: string; today: strin
                         <button key={date} type="button" aria-pressed={active === date}
                             aria-current={date === today ? "date" : undefined}
                             aria-label={[label(date), bs, spent && "spent " + fmtCents(spent), income && "income " + fmtCents(income),
-                                planned && "scheduled", transfer && "transfer"].filter(Boolean).join(", ")}
+                                planned && "scheduled", transfer && (cash.has(date) ? "debt activity" : "transfer")].filter(Boolean).join(", ")}
                             onClick={() => setSelected(date)}
                             style={{
                                 gridColumnStart: index === 0 ? offset + 1 : undefined,
@@ -77,19 +79,25 @@ export default function Calendar({ month, today }: { month: string; today: strin
                 <span><i className="shade" /> Spending</span>
                 <span><i /> Income</span>
                 <span><i className="planned" /> Scheduled</span>
-                <span>↔ Transfer</span>
+                <span>↔ Transfer or debt</span>
             </div>
             <div className="day-detail" aria-live="polite">
                 <div className="between"><h3>{label(active)}</h3><b>Net {signedAmount(day.income - day.spent)}</b></div>
                 {alternateDate(active) && <small style={{ display: "block" }}>{alternateDate(active)}</small>}
                 {posted.length > 0 && <small>Income {fmtCents(day.income)} · Spent {fmtCents(day.spent)}</small>}
-                {posted.length + moves.length + due.length === 0 && <p className="muted small">No entries for this day.</p>}
+                {posted.length + moves.length + payments.length + due.length === 0 && <p className="muted small">No entries for this day.</p>}
                 {[...posted, ...due].map(row => (
                     <div key={row.kind + row.id} className="report-line">
                         <div>{row.note || row.category}
                             <small>{"source" in row && row.source === "recurring" && "Scheduled · "}{row.category}{row.wallet && " · " + row.wallet}</small>
                         </div>
                         <b>{signedAmount(row.kind === "income" ? row.amountCents : -row.amountCents)}</b>
+                    </div>
+                ))}
+                {payments.map(row => (
+                    <div className="report-line" key={row.id}>
+                        <span>{row.name}<small>{row.label} · {row.wallet} · Wallet movement</small></span>
+                        <b>{signedAmount(row.change)}</b>
                     </div>
                 ))}
                 {moves.map(row => (

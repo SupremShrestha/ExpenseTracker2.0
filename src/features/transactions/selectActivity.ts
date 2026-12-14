@@ -25,7 +25,7 @@ export function selectActivity(
     let spentCents = 0;
     for (const row of rows) {
         if (kind !== "all" && row.kind !== kind) continue;
-        if (wallet !== "all" && (row.walletId ?? "") !== wallet) continue;
+        if (wallet !== "all" && (row.paidBy || (row.walletId ?? "") !== wallet)) continue;
         const id = row.categoryId;
         if (category && (row.kind !== "expense" || (category === "none" ? id !== null : id !== category))) continue;
         // Empty and invalid bounds are NaN, so neither comparison matches.

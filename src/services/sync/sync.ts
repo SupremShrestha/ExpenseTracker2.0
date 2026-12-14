@@ -25,6 +25,12 @@ export const getError = () => lastError;
 // Order matters: categories first, because expenses and recurring rules reference them.
 const tablesFor = (db: AccountDb) => [
     {
+        name: 'debts',
+        table: db.debts as unknown as Table<any, string>,
+        cols: ['id', 'kind', 'parent_id', 'person', 'amount_cents', 'recorded_on', 'due_on',
+            'note', 'wallet_id', 'category_id', 'shares', 'created_at', 'updated_at', 'deleted_at'],
+    },
+    {
         name: 'wishlist',
         table: db.wishlist as unknown as Table<any, string>,
         cols: ['id', 'name', 'price_cents', 'saved_cents', 'priority', 'target_on', 'wallet_id', 'note',
@@ -163,7 +169,7 @@ async function syncOptional(context: SyncContext, table: Cfg, key: string, full:
 
 export async function syncOnce(context: SyncContext, full = false) {
     const { db } = context;
-    const [wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
+    const [debts, wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
     const legacy = !await syncOptional(context, wallets, "wallet-sync", full);
     const supportsSubscriptions = await syncOptional(context, subscriptions, "subscription-sync", full, !legacy);
     const tables = legacy ? base : [transfers, ...base];
@@ -178,6 +184,8 @@ export async function syncOnce(context: SyncContext, full = false) {
     }
     // Pull the expenses before showing newly synced purchases.
     const supportsWishlist = await syncOptional(context, wishlist, "wishlist-sync", full, !legacy);
+    const supportsDebts = await syncOptional(context, debts, "debt-sync", full, !legacy);
+    if (!supportsDebts && await db.debts.where("dirty").equals(1).count()) return true;
     if (!supportsWishlist && await db.wishlist.where("dirty").equals(1).count()) return true;
     if (!supportsSubscriptions && await db.subscriptions.where("dirty").equals(1).count()) return true;
     return legacy && (await db.wallets.where("dirty").equals(1).count() > 0

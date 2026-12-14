@@ -56,5 +56,13 @@ export function excelStatement(s: Statement) {
                 ...s.transfers.map(t => [day(t.date), text(t.from), text(t.to), money(t.amountCents)]),
             ],
         },
+        {
+            sheet: "Debt activity", columns: widths(16, 20, 32, 25, 22),
+            stickyRowsCount: 1, autoFilter: filter(s.cash.length, 5),
+            data: [
+                heading("Date", "Type", "Person or bill", "Wallet", "Cash change"),
+                ...s.cash.map(r => [day(r.date), r.label, text(r.name), text(r.wallet), money(r.change)]),
+            ],
+        },
     ]).toBlob();
 }

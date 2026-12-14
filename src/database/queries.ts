@@ -1,5 +1,6 @@
 import type { AccountDb, Expense, Income } from "./schema";
 import type { Spending, Transaction } from "../domain/transactions";
+import { otherShares, ownShare } from "./debts.ts";
 import { toCents } from "../domain/money.ts";
 
 function commonFields(row: Expense | Income) {
@@ -36,8 +37,21 @@ export async function readExpenses(db: AccountDb, period: Period) {
     const query = period === null
         ? db.expenses.orderBy('spent_on')
         : db.expenses.where('spent_on').between(...bounds(period), true, true);
-    const rows = await query.toArray();
-    return rows.filter(row => !row.deleted_at).reverse().map(asExpense);
+    const splitQuery = period === null ? db.debts.where("kind").equals("split")
+        : db.debts.where("recorded_on").between(...bounds(period), true, true);
+    const [rows, bills] = await Promise.all([
+        query.toArray(), splitQuery.and(r => !r.deleted_at && r.kind === "split").toArray(),
+    ]);
+    const expenses = rows.filter(row => !row.deleted_at).reverse().map(asExpense);
+    for (const bill of bills) {
+        expenses.push({
+            kind: "expense", id: "split:" + bill.id, splitId: bill.id, paidBy: bill.person,
+            note: bill.note, createdAt: bill.created_at, date: bill.recorded_on,
+            amountCents: ownShare(bill.amount_cents, otherShares(bill)),
+            categoryId: bill.category_id, walletId: bill.wallet_id,
+        });
+    }
+    return bills.length ? expenses.sort((a, b) => b.date.localeCompare(a.date)) : expenses;
 }
 
 export function readCategories(db: AccountDb) {
@@ -63,7 +77,7 @@ export async function readIncome(db: AccountDb, period: Period) {
 // Read both indexes in a single snapshot. Sort same-day payments by creation
 // time, keeping the stable index order when two entries share a timestamp.
 export function readTransactions(db: AccountDb, period: Period) {
-    return db.transaction("r", db.expenses, db.income, async () => {
+    return db.transaction("r", db.expenses, db.income, db.debts, async () => {
         const [expenses, income] = await Promise.all([readExpenses(db, period), readIncome(db, period)]);
         return [...expenses, ...income].sort((a, b) => {
             if (a.date !== b.date) return a.date > b.date ? -1 : 1;
@@ -73,9 +87,7 @@ export function readTransactions(db: AccountDb, period: Period) {
 }
 
 export async function readYearExpenses(db: AccountDb, year: number) {
-    const rows = await db.expenses.where('spent_on')
-        .between(`${year}-01-01`, `${year + 1}-01-01`).toArray();
-    return rows.filter(row => !row.deleted_at).map(asExpense);
+    return (await readExpenses(db, { start: year + "-01-01", end: year + "-12-31" })).reverse();
 }
 
 export async function readFrequentCategories(db: AccountDb) {

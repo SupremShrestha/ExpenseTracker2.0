@@ -90,6 +90,9 @@ export function pdfStatement(s: Statement) {
     table("Transfers  /  excluded from income and spending", ["Date", "From", "To", "Amount"],
         s.transfers.map(r => [r.date, r.from, r.to, money(r.amountCents)]), [16, 31, 31, 22]);
 
+    table("Loans and shared bills  /  wallet movements", ["Date", "Type", "Person or bill", "Wallet", "Cash change"],
+        s.cash.map(r => [r.date, r.label, r.name, r.wallet, money(r.change)]), [15, 17, 28, 18, 22]);
+
     const pages = doc.getNumberOfPages();
     for (let i = 1; i <= pages; i++) {
         doc.setPage(i);

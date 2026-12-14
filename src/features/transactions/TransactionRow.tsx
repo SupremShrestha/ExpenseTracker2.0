@@ -22,7 +22,7 @@ export default function TransactionRow({ row, label, detail, actions }: Props) {
         <div className="transaction-line" onKeyDown={event => {
             if (event.key === "Escape") setRevealed(false);
         }}>
-            <button className={`row ${row.kind}`} {...touch}
+            <button className={`row ${row.kind}`} {...(row.splitId ? {} : touch)}
                 onContextMenu={event => {
                     if (matchMedia("(pointer: coarse)").matches) event.preventDefault();
                 }}

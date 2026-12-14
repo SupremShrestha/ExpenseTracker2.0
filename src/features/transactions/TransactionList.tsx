@@ -36,8 +36,8 @@ function TransactionList({ rows, actions, lookup, compact, dailyNet }: Props) {
             <div className="rows">
                 {entries.map(row => {
                     const label = row.kind === "income" ? "Income" : lookup.catName(row.categoryId);
-                    const wallet = wallets.length ? names.get(row.walletId ?? "") ?? "Main" : "";
-                    const detail = [row.note && label, wallet, compact && dayLabel(row.date)].filter(Boolean).join(" · ");
+                    const wallet = row.paidBy ? "Paid by " + row.paidBy : wallets.length ? names.get(row.walletId ?? "") ?? "Main" : "";
+                    const detail = [row.splitId && "Your share", row.note && label, wallet, compact && dayLabel(row.date)].filter(Boolean).join(" · ");
                     return (
                         <TransactionRow key={`${row.kind}-${row.id}`} row={row}
                             label={label} detail={detail} actions={actions} />

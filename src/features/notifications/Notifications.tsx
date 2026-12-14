@@ -44,7 +44,7 @@ export function NotificationSettings() {
     return (
         <section className="card">
             <h3>Notifications</h3>
-            <p className="small muted">The bell shows monthly budgets at 80% and 100%, plus wishlist targets, subscriptions and recurring entries due within three days.</p>
+            <p className="small muted">The bell shows monthly budgets at 80% and 100%, plus payments on debts, wishlist targets, subscriptions and recurring entries due within three days.</p>
             <label className="check-line">
                 <input type="checkbox" checked={!!enabled} disabled={saving || enabled === undefined ||
                     (!enabled && (state === "unsupported" || state === "denied"))} onChange={() => submit(toggle)} />

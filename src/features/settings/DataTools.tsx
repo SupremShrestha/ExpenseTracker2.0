@@ -69,7 +69,7 @@ export default function DataTools() {
             <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
                 <b>Full backup (recommended)</b>
                 <small>
-                    Includes expenses, income, wallets, transfers, subscriptions, wishlist items, categories,
+                    Includes expenses, income, wallets, transfers, subscriptions, wishlist items, debts, shared bills, categories,
                     budgets, recurring items and goals. Restore it into the same
                     account.
                 </small>
