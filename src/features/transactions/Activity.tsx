@@ -1,3 +1,4 @@
+import History from "./History";
 import type { TransactionActions } from "../transactions/TransactionSheet";
 import WalletSelect from "../wallets/WalletSelect";
 import { useWallets } from "../../hooks/useWallets";
@@ -19,6 +20,7 @@ type Props = {
 
 export default function Activity({ month, setMonth, actions, onAdd }: Props) {
     const { fmtCents, signedAmount } = useAmounts();
+    const [view, setView] = useState<"Transactions" | "History" | "Recycle bin">("Transactions");
     const wallets = useWallets();
     const [wallet, setWallet] = useState("all");
     const lookup = useCategoryLookup();
@@ -62,7 +64,7 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
     }
 
     const defaultWallet = wallets.some(w => w.id === wallet) ? wallet : "";
-    return (
+    const header = (
         <>
             <div className="page-heading">
                 <h1>Activity</h1>
@@ -75,6 +77,20 @@ export default function Activity({ month, setMonth, actions, onAdd }: Props) {
                     </button>
                 </div>
             </div>
+            <div className="history-tabs" role="group" aria-label="Activity view">
+                {(["Transactions", "History", "Recycle bin"] as const).map(tab =>
+                    <button key={tab} aria-pressed={view === tab} onClick={() => setView(tab)}>{tab}</button>)}
+            </div>
+        </>
+    );
+
+    if (view !== "Transactions") {
+        return <>{header}<History key={view} bin={view === "Recycle bin"} /></>;
+    }
+
+    return (
+        <>
+            {header}
             {allMonths ? (
                 <div className="monthnav">
                     <span className="label">All months</span>

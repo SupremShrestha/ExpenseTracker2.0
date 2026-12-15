@@ -1,3 +1,4 @@
+import { recordChange, validRevision } from "../../database/history.ts";
 import { validPhoto } from "../../database/receipts.ts";
 import { validDebt } from "../../database/debts.ts";
 import { validWish } from "../../database/wishlist.ts";
@@ -11,12 +12,13 @@ import { today } from "../../utils/dates.ts";
 const isStr = (s: unknown) => typeof s === "string";
 type SetDef = {
     key: string;
+    deleted?: boolean;
     table: Table<any, string>;
     valid: (r: any) => boolean;
     fix: (r: any) => any;
 };
 
-const backupSets = (db: AccountDb): SetDef[] => [
+const liveSets = (db: AccountDb): SetDef[] => [
     {
         key: "wallets",
         table: db.wallets as unknown as Table<any, string>,
@@ -113,6 +115,18 @@ const backupSets = (db: AccountDb): SetDef[] => [
     },
 ];
 
+function backupSets(db: AccountDb, history: boolean): SetDef[] {
+    const sets = liveSets(db);
+    if (!history) return sets;
+    const bin = sets.filter(s => s.key === "expenses" || s.key === "income")
+        .map(s => ({ ...s, key: "deleted_" + s.key, deleted: true }));
+    return [...sets, ...bin, {
+        key: "transaction_history",
+        table: db.history as unknown as Table<any, string>,
+        valid: validRevision, fix: r => r,
+    }];
+}
+
 const strip = (rows: any[]) =>
     rows.map((r) => {
         const o = { ...r };
@@ -120,7 +134,7 @@ const strip = (rows: any[]) =>
         return o;
     });
 
-export async function exportJson(db: AccountDb) {
+export async function exportJson(db: AccountDb, history = false) {
     const out: Record<string, unknown> = {
         app: "expense-tracker",
         version: 1,
@@ -128,8 +142,9 @@ export async function exportJson(db: AccountDb) {
     };
     let count = 0;
     const expenses = new Set<string>();
-    for (const s of backupSets(db)) {
-        const rows = await s.table.filter((r: any) => !r.deleted_at && (s.key !== "receipts" || expenses.has(r.id))).toArray();
+    for (const s of backupSets(db, history)) {
+        const rows = await s.table.filter(r => s.deleted ? !!r.deleted_at :
+            !r.deleted_at && (s.key !== "receipts" || expenses.has(r.id))).toArray();
         if (s.key === "expenses") for (const row of rows) expenses.add(row.id);
         out[s.key] = strip(rows);
         count += rows.length;
@@ -158,7 +173,7 @@ export async function importJson(db: AccountDb, text: string) {
 
     await db.transaction("rw", db.tables, async () => {
         const walletIds = new Set(await db.wallets.filter(w => !w.deleted_at).primaryKeys());
-        for (const s of backupSets(db)) {
+        for (const s of backupSets(db, true)) {
             const rows: any[] = Array.isArray(data[s.key]) ? data[s.key] : [];
             for (const raw of rows) {
                 if (
@@ -167,6 +182,7 @@ export async function importJson(db: AccountDb, text: string) {
                     (raw.wallet_id != null && !isUuid(raw.wallet_id)) ||
                     (raw.category_id != null && !isUuid(raw.category_id)) ||
                     !isTimestamp(raw.updated_at) ||
+                    (s.deleted && !isTimestamp(raw.deleted_at)) ||
                     (raw.created_at != null && !isTimestamp(raw.created_at)) ||
                     (raw.note != null && !isStr(raw.note)) ||
                     (s.key === "transfers" && [raw.from_wallet_id, raw.to_wallet_id]
@@ -184,6 +200,12 @@ export async function importJson(db: AccountDb, text: string) {
                     }
                 }
                 const local: any = await s.table.get(raw.id);
+                // An optional bin in a backup may populate a missing record,
+                // but must never delete an existing transaction on restore.
+                if (local && (s.deleted || s.key === "transaction_history")) {
+                    current++;
+                    continue;
+                }
                 // Keep whichever version is newer, so a restore never overwrites newer edits
                 if (
                     local &&
@@ -195,11 +217,15 @@ export async function importJson(db: AccountDb, text: string) {
                 const row = s.fix({
                     ...raw,
                     created_at: raw.created_at ?? raw.updated_at,
-                    deleted_at: null,
-                    dirty: 1, // marks it for upload on the next sync
+                    deleted_at: s.deleted ? raw.deleted_at : null,
+                    // A device restoring offline may not have pulled a live
+                    // copy yet. Never send an archived deletion to the server.
+                    dirty: s.deleted ? 0 : 1,
                 });
                 if (s.key === "wallets") walletIds.add(row.id);
-                if (row.wallet_id != null && !walletIds.has(row.wallet_id)) row.wallet_id = null;
+                if (!s.deleted && row.wallet_id != null && !walletIds.has(row.wallet_id)) row.wallet_id = null;
+                if (local && (s.key === "expenses" || s.key === "income"))
+                    await recordChange(db, local, row, "import");
                 await s.table.put(row);
                 if (local) updated++;
                 else added++;

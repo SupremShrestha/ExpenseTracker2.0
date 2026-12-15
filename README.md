@@ -8,6 +8,7 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Receipts** attach a photo to an expense, scan printed text on the device and review suggested fields before saving.
 - **Income and savings:** Log income by date and source. Home summarizes monthly income, spending, saved amount, and savings rate.
 - **Categories and budgets:** Create and color categories, set monthly limits, and review budget progress.
+- **Transaction recovery** lets you compare edits, restore previous versions and recover deleted expenses and income from the recycle bin.
 - **Activity** combines spending and income in a dated history. Search notes, income sources and categories, or filter by type, month, wallet and amount.
 - **Wallets** track balances for cash, bank accounts and other payment methods. Record transfers without changing income, spending or savings rates.
 - **Debts and shared bills** track borrowing, lending, personal shares, due dates and partial or full repayments.
@@ -42,6 +43,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 9 | Cash flow forecasts, wallet projections and daily spending estimates | Implemented |
 | 10 | Receipt photos, on-device OCR and receipt search | Implemented |
 | 11 | PIN lock, device verification and privacy mode | Implemented |
+| 12 | Transaction history, version restore and recycle bin | Implemented |
 
 ## Technology
 
@@ -87,7 +89,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 
 ## Supabase setup
 
-The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration), [debts migration](#debts-migration) and [receipts migration](#receipts-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
+The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration), [debts migration](#debts-migration), [receipts migration](#receipts-migration) and [transaction history migration](#transaction-history-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
 
 For a new Supabase project, open **SQL Editor** and run the following schema and policies. If you already created tables, check that they contain the same columns and types before applying policies; `CREATE TABLE IF NOT EXISTS` does not alter an existing table.
 
@@ -194,7 +196,7 @@ The client uses UUID IDs and `updated_at` timestamps to synchronize rows. Delete
 
 Run [202612130001_wallets.sql](supabase/migrations/202612130001_wallets.sql) in the Supabase SQL Editor after the base schema. This applies to new and existing projects. It adds two tables with owner policies and a nullable `wallet_id` on expenses, income and recurring rules. It preserves existing rows. The built-in Main wallet is represented by a missing or null wallet ID.
 
-The browser automatically upgrades local storage to version 8. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
+The browser automatically upgrades local storage to version 10. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
 
 ### Subscriptions migration
 
@@ -211,6 +213,10 @@ Run [202612140001_debts.sql](supabase/migrations/202612140001_debts.sql) in the 
 ### Receipts migration
 
 Run [202612140002_receipts.sql](supabase/migrations/202612140002_receipts.sql) in the Supabase SQL Editor. This adds an owner-scoped table for compressed receipt images, indexed for sync. Photos stay on the device until the migration is applied. Select the sync indicator to upload queued photos. No storage bucket or OCR API key is needed.
+
+### Transaction history migration
+
+After the receipts migration, run [202612140003_transaction_history.sql](supabase/migrations/202612140003_transaction_history.sql) in the Supabase SQL Editor. It adds a separate history table with per-account access policies and a sync index. Existing transactions stay intact. Until the table exists, edits and deletions still sync through the expense and income tables, while their version history stays on this device. Keep browser data or a backup that includes history. Select the sync indicator after applying the migration to upload pending versions.
 
 ### Authentication settings
 
@@ -232,6 +238,14 @@ After signing in, use the bottom navigation:
 - **Settings:** Change the theme, manage categories and their budgets, back up or restore data, and sign out.
 
 The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes** or **Sync error**. Opening the app, reconnecting, or selecting the indicator checks the full account history for late uploads from offline devices. Routine background checks only fetch recent changes. Local edits are also synchronized automatically when the app is online, when connectivity returns, when the page becomes visible, and periodically while the app is open.
+
+### Transaction history and recovery
+
+- Open **Activity → History** to search changes across all months by note, date, wallet or category. For a single entry, open it and select **View edit history**. Khata starts recording changes when you use this release. Earlier edits cannot be reconstructed.
+- Select **Review previous version** to compare the current entry with the proposed version. **Restore version** keeps the original transaction ID, updates totals and records a new change. The current receipt stays attached. Saving a version from the editor discards unsaved edits.
+- Open **Activity → Recycle bin** to recover deleted expenses and income, including older deletions still in storage. Select **Review restore** and check the date, wallet and category before confirming. Transfers and shared bills have separate controls in Wallets and Plan.
+- If a wallet or category is missing, the preview explains the fallback to Main or Uncategorized. If the entry or the proposed result changes on this device during review, open a fresh preview. Sync first to see changes from other devices.
+- History records when a receipt changed and excludes image data. To recover a deleted expense with its photo, use **Undo** within ten seconds. Later recovery from the bin restores the transaction fields only.
 
 ### Debts and shared bills
 
@@ -311,7 +325,9 @@ Use **Settings → Backup & restore** before clearing browser data or moving to 
 
 ### Full JSON backup
 
-The recommended backup contains active expenses, receipt photos, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. It excludes deleted rows and local sync metadata. Restore merges items by ID: newer local versions are kept, newer backup versions are restored, and restored rows are marked for sync. Restore does not erase other local items absent from the backup.
+The recommended backup contains active expenses, receipt photos, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. By default, the file excludes edit history, deleted rows and local sync metadata. Restore merges items by ID, keeps newer local versions and queues new or updated active rows for sync. Items absent from the backup stay on the device.
+
+Select **Include edit history and deleted transactions** before downloading to preserve past amounts, notes and recycle bin entries. Keep this file private. Importing a bin only fills missing records on this device. Archived deletions never queue a delete for another device. Recover a transaction from the bin to sync it as an active entry.
 
 ### Expense CSV
 
@@ -342,7 +358,7 @@ The sign-in screen loads first. Account data and navigation load once the app id
 
 ## Testing changes
 
-Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, history queries, spending comparisons, calendar previews, forecast balances and shortfalls, receipt parsing and sync, app lock and recovery, statement totals, validation and backup restores.
+Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, version recovery, recycle bin restores, history sync before and after migration, spending comparisons, calendar previews, forecast balances and shortfalls, receipt parsing and sync, app lock and recovery, statement totals, validation and backup restores.
 
 Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. On a machine with Google Chrome installed, you can use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead.
 
@@ -359,7 +375,7 @@ src/
   features/
     auth/                Login, recovery and offline account selection
     dashboard/           Overview and weekly spending chart
-    transactions/        Expenses, income, activity filters and lists
+    transactions/        Expenses, income, activity filters, history and recycle bin
     receipts/            Image preparation, OCR and review
     privacy/             Local app lock, device verification and amount masking
     insights/            Spending comparisons, budgets, charts, calendar and reports

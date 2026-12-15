@@ -125,7 +125,17 @@ export interface Receipt extends SyncRecord {
   photo: string;
 }
 
+export interface Revision extends SyncRecord {
+  transaction_id: string;
+  kind: 'expense' | 'income';
+  action: 'edit' | 'delete' | 'restore' | 'revert' | 'category' | 'import' | 'purchase';
+  previous: string;
+  next: string;
+  receipt_change: 'added' | 'removed' | 'replaced' | null;
+}
+
 export type AccountDb = Dexie & {
+  history: EntityTable<Revision, 'id'>;
   receipts: EntityTable<Receipt, 'id'>;
   debts: EntityTable<DebtEntry, 'id'>;
   wishlist: EntityTable<Wish, 'id'>;
@@ -203,6 +213,11 @@ function createDb(name: string) {
   });
   db.version(9).stores({
     receipts: 'id, deleted_at, updated_at, dirty',
+  });
+  db.version(10).stores({
+    history: 'id, [kind+transaction_id], created_at, updated_at, dirty',
+    expenses: 'id, spent_on, category_id, updated_at, dirty, wallet_id, deleted_at',
+    income: 'id, received_on, updated_at, dirty, wallet_id, deleted_at',
   });
   return db;
 }

@@ -1,0 +1,34 @@
+.history-tabs {
+    display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 3px;
+    padding: 4px; margin: 0 0 22px; border-radius: 15px;
+    background: var(--surface-2); border: 1px solid var(--border);
+}
+.history-tabs button { padding: 11px 0; color: var(--muted); border: 0; border-radius: 11px; background: none }
+.history-tabs button[aria-pressed=true] { background: var(--text); color: var(--surface) }
+.history-tabs button:hover { text-decoration: underline; text-underline-offset: 3px }
+.history { overflow-wrap: anywhere; container-type: inline-size }
+.history input { width: 100%; margin: 8px 0 2px }
+.history-item { border: 1px solid var(--border); background: var(--surface); border-radius: 18px; padding: 17px; margin: 14px 0 }
+.history-empty { padding: 28px 8px; text-align: center; font-size: .92rem }
+.history-meta { flex-wrap: wrap; gap: 3px 10px; color: var(--muted); font-size: .79rem; margin-bottom: 12px }
+.history-meta span { font-weight: 650; color: var(--text) }
+.history-item > small { display: block; margin-top: 4px }
+.history-name { align-items: baseline; font-size: 1.08rem; letter-spacing: -.025em }
+.history-name b:last-child { text-align: right; flex-shrink: 0; max-width: 52% }
+.history-pair { display: flex; padding-block: 12px; border-block: 1px dashed var(--rule) }
+.history-side { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; font-size: .92rem }
+.history-side b { font-size: clamp(1.06rem, 4.9cqi, 1.4rem); letter-spacing: -.03em }
+.history-side small { font-size: .78rem }
+.history-side:has(+ .history-side) { padding-right: 12px; color: var(--muted) }
+.history-side + .history-side { border-left: 1px solid var(--border); padding-left: 12px }
+.history-review { margin-top: 14px; min-height: 40px; font-size: .84rem }
+.history-confirm { background: var(--surface-2); border-radius: 12px; padding: 14px; margin-top: 14px; font-size: .9rem }
+.history-confirm .history-pair { margin-top: 10px }
+.history-buttons { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px }
+.history-buttons button { flex: 1 1 auto; font-size: .84rem; min-height: 42px }
+.entry-sheet .entry-history { font-size: .85rem; justify-self: start; padding: 4px 0 }
+.entry-sheet .history-item { margin: 0 0 9px; padding: 12px }
+@media (max-width: 410px) {
+    .history-tabs button { font-size: clamp(.73rem, 3.3vw, .86rem) }
+    .history-meta { font-size: .74rem }
+}

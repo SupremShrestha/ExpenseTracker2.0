@@ -1,3 +1,4 @@
+import { validRevision } from "../../database/history.ts";
 import { validPhoto } from "../../database/receipts.ts";
 import { liveQuery, type Table } from 'dexie';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -25,6 +26,12 @@ export const getError = () => lastError;
 // ---------- what to sync ----------
 // Order matters: categories first, because expenses and recurring rules reference them.
 const tablesFor = (db: AccountDb) => [
+    {
+        name: 'transaction_history',
+        table: db.history as unknown as Table<any, string>,
+        cols: ['id', 'transaction_id', 'kind', 'action', 'previous', 'next', 'receipt_change',
+            'created_at', 'updated_at', 'deleted_at'],
+    },
     {
         name: 'receipts',
         table: db.receipts as unknown as Table<any, string>,
@@ -178,6 +185,7 @@ async function pull({ db, client, userId, signal }: SyncContext, t: Cfg, full: b
                 const current = local[i];
                 if (current?.dirty) continue;
                 if (current && t.cols.every(col => current[col] === row[col])) continue;
+                if (t.name === "transaction_history" && !validRevision(row)) continue;
                 const copy = { ...row };
                 delete copy.user_id;
                 updates.push({ ...copy, dirty: 0 });
@@ -209,7 +217,7 @@ async function syncOptional(context: SyncContext, table: Cfg, key: string, full:
 
 export async function syncOnce(context: SyncContext, full = false) {
     const { db } = context;
-    const [receipts, debts, wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
+    const [history, receipts, debts, wishlist, subscriptions, wallets, transfers, ...base] = tablesFor(db);
     const legacy = !await syncOptional(context, wallets, "wallet-sync", full);
     const supportsSubscriptions = await syncOptional(context, subscriptions, "subscription-sync", full, !legacy);
     const tables = legacy ? base : [transfers, ...base];
@@ -226,6 +234,8 @@ export async function syncOnce(context: SyncContext, full = false) {
     const supportsWishlist = await syncOptional(context, wishlist, "wishlist-sync", full, !legacy);
     const supportsDebts = await syncOptional(context, debts, "debt-sync", full, !legacy);
     const supportsReceipts = await syncOptional(context, receipts, "receipt-sync", full, !legacy);
+    const supportsHistory = await syncOptional(context, history, "history-sync", full, !legacy);
+    if (!supportsHistory && await db.history.where("dirty").equals(1).count()) return true;
     if (!supportsReceipts && await db.receipts.where("dirty").equals(1).count()) return true;
     if (!supportsDebts && await db.debts.where("dirty").equals(1).count()) return true;
     if (!supportsWishlist && await db.wishlist.where("dirty").equals(1).count()) return true;

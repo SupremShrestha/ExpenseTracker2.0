@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { openAccountDb } from "../src/database/schema.ts";
 import { saveWallet, addTransfer } from "../src/database/wallets.ts";
-import { addExpense, addRecurring, deleteExpense } from "../src/database/writes.ts";
+import { addExpense, addRecurring, deleteExpense, updateExpense } from "../src/database/writes.ts";
+import { previewRecovery, readHistory, recover } from "../src/database/history.ts";
 import { today } from "../src/utils/dates.ts";
 import { generateRecurring } from "../src/services/recurringLogic.ts";
 import { getStatus, startSync, subscribeStatus, syncOnce } from "../src/services/sync/sync.ts";
@@ -24,6 +25,50 @@ function context(db, userId, fetch, signal = new AbortController().signal) {
     });
     return { db, userId, client, signal };
 }
+
+test("history queued before migration syncs and can be reverted on another device", async t => {
+    const first = await open(t);
+    const second = await open(t);
+    const server = new Map();
+    let migrated = false;
+    const fetch = async (url, options) => {
+        const name = new URL(url).pathname.split("/").at(-1);
+        if (!migrated && name === "transaction_history")
+            return Response.json({ code: "PGRST205", message: "Missing history table" }, { status: 404 });
+        const table = server.get(name) ?? new Map();
+        server.set(name, table);
+        if (options.method === "POST") {
+            for (const row of JSON.parse(options.body)) {
+                assert.equal(row.user_id, "owner");
+                table.set(row.id, row);
+            }
+            return new Response(null, { status: 201 });
+        }
+        return Response.json([...table.values()]);
+    };
+    const source = context(first, "owner", fetch);
+    const other = context(second, "owner", fetch);
+    const id = await addExpense(first, { amount: 10, note: "Bus" });
+    await updateExpense(first, id, { amount: 25 });
+    assert.equal(await syncOnce(source), true);
+    assert.equal(server.get("expenses").get(id).amount, 25);
+    assert.equal((await first.meta.get("history-sync")).value, "unavailable");
+    assert.equal(await first.history.where("dirty").equals(1).count(), 1);
+
+    migrated = true;
+    assert.equal(await syncOnce(source), false);
+    assert.equal(await first.history.where("dirty").equals(1).count(), 0);
+    await syncOnce(other, true);
+    const [edit] = await readHistory(second);
+    assert.equal(edit.before.amountCents, 1000);
+    await recover(second, await previewRecovery(second, { kind: "expense", id, revision: edit.id }));
+    await syncOnce(other);
+    await syncOnce(source, true);
+    await syncOnce(source);
+    assert.equal((await first.expenses.get(id)).amount, 10);
+    assert.deepEqual((await readHistory(first)).map(r => r.action), ["revert", "edit"]);
+    assert.equal(server.get("transaction_history").size, 2);
+});
 
 test("switching accounts preserves queued legacy and new-account rows separately", async t => {
     const legacy = new Dexie("expense-tracker");
@@ -230,7 +275,7 @@ test("upgrading a v3 account preserves pending recurring expenses and their IDs"
     legacy.close();
 
     const db = await open(t, user);
-    assert.equal(db.verno, 9);
+    assert.equal(db.verno, 10);
     assert.deepEqual(await db.recurring.toArray(), [{ ...rule, kind: "expense" }]);
 });
 

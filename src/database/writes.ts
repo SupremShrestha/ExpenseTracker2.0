@@ -1,3 +1,5 @@
+import { nextTime, recordChange, type Deletion } from "./history.ts";
+export { restoreTransaction, type Deletion } from "./history.ts";
 import { writeReceipt } from "./receipts.ts";
 import { fromCents, MAX_CENTS, toCents } from '../domain/money.ts';
 import type { TransactionKind } from '../domain/transactions';
@@ -35,48 +37,25 @@ export async function saveTransaction(db: AccountDb, input: {
     return id ? updateIncome(db, id, data) : addIncome(db, data);
   }
   const data = { wallet_id: input.walletId, amount, note, spent_on: date, category_id: input.categoryId };
+  if (id) return updateExpense(db, id, data, input.receipt);
   return db.transaction("rw", db.expenses, db.receipts, async () => {
-    if (id) {
-      const existing = await db.expenses.get(id);
-      if (!existing || existing.deleted_at) throw new Error("Expense no longer exists.");
-      await updateExpense(db, id, data);
-    }
-    const expenseId = id ?? await addExpense(db, data);
-    if (input.receipt !== undefined) await writeReceipt(db, expenseId, input.receipt, now());
+    const expenseId = await addExpense(db, data);
+    if (input.receipt) await writeReceipt(db, expenseId, input.receipt, now());
   });
 }
-
-export type Deletion = { kind: TransactionKind; id: string; deletedAt: string; receipt?: string };
 
 export function deleteTransaction(db: AccountDb, kind: TransactionKind, id: string) {
   const table = kind === "income" ? db.income : db.expenses;
-  return db.transaction("rw", table, db.receipts, async (): Promise<Deletion | null> => {
+  return db.transaction("rw", table, db.receipts, db.history, async (): Promise<Deletion | null> => {
     const current = await table.get(id);
     if (!current || current.deleted_at) return null;
-    const deletedAt = now();
-    await table.update(id, { deleted_at: deletedAt, updated_at: deletedAt, dirty: 1 });
+    const deletedAt = nextTime(current);
+    const patch = { deleted_at: deletedAt, updated_at: deletedAt, dirty: 1 as const };
+    await table.update(id, patch);
     const receipt = kind === "expense" ? (await db.receipts.get(id))?.photo : undefined;
     if (receipt) await writeReceipt(db, id, null, deletedAt);
+    await recordChange(db, current, { ...current, ...patch }, "delete", receipt ? "removed" : null);
     return { kind, id, deletedAt, receipt };
-  });
-}
-
-// Keep the original identity, including for generated recurring entries.
-// Compare instants because Postgres may return +00:00 instead of Z.
-export function restoreTransaction(db: AccountDb, { kind, id, deletedAt, receipt }: Deletion) {
-  const table = kind === "income" ? db.income : db.expenses;
-  return db.transaction("rw", table, db.receipts, async () => {
-    const row = await table.get(id);
-    if (!row?.deleted_at || Date.parse(row.deleted_at) !== Date.parse(deletedAt)
-        || Date.parse(row.updated_at) !== Date.parse(deletedAt)) return false;
-    const updated_at = new Date(Math.max(Date.now(), Date.parse(deletedAt) + 1)).toISOString();
-    if (receipt && kind === "expense") {
-      const current = await db.receipts.get(id);
-      if (current?.deleted_at && Date.parse(current.deleted_at) === Date.parse(deletedAt))
-        await writeReceipt(db, id, receipt, updated_at);
-    }
-    await table.update(id, { deleted_at: null, updated_at, dirty: 1 });
-    return true;
   });
 }
 
@@ -106,10 +85,20 @@ export async function addExpense(db: AccountDb, input: {
 export async function updateExpense(
   db: AccountDb,
   id: string,
-  patch: Partial<Pick<Expense, 'wallet_id' | 'amount' | 'note' | 'category_id' | 'spent_on'>>
+  patch: Partial<Pick<Expense, 'wallet_id' | 'amount' | 'note' | 'category_id' | 'spent_on'>>,
+  receipt?: string | null
 ) {
   if (patch.amount !== undefined) patch = { ...patch, amount: storedAmount(patch.amount) };
-  await db.expenses.update(id, { ...patch, updated_at: now(), dirty: 1 });
+  await db.transaction("rw", db.expenses, db.history, db.receipts, async () => {
+    const before = await db.expenses.get(id);
+    if (!before || before.deleted_at) throw new Error("Expense no longer exists.");
+    const after = { ...before, ...patch, updated_at: nextTime(before), dirty: 1 as const };
+    const photo = receipt === undefined ? undefined : (await db.receipts.get(id))?.photo || null;
+    const change = photo === receipt ? null : !receipt ? "removed" : photo ? "replaced" : "added";
+    if (change && receipt !== undefined) await writeReceipt(db, id, receipt, after.updated_at);
+    await db.expenses.put(after);
+    await recordChange(db, before, after, "edit", change);
+  });
 }
 
 // Soft delete, so the deletion can sync to other devices
@@ -148,11 +137,11 @@ export async function updateCategory(
 // Uncategorized, and are marked dirty so that change syncs everywhere.
 export async function deleteCategory(db: AccountDb, id: string) {
   const t = now();
-  await db.transaction('rw', db.categories, db.expenses, db.recurring, db.debts, async () => {
-    await db.expenses
-      .where('category_id')
-      .equals(id)
-      .modify({ category_id: null, updated_at: t, dirty: 1 });
+  await db.transaction('rw', [db.categories, db.expenses, db.recurring, db.debts, db.history], async () => {
+    const affected = await db.expenses.where("category_id").equals(id).and(row => !row.deleted_at).toArray();
+    const updates = affected.map(row => ({ ...row, category_id: null, updated_at: nextTime(row), dirty: 1 as const }));
+    await db.expenses.bulkPut(updates);
+    await Promise.all(affected.map((row, i) => recordChange(db, row, updates[i], "category")));
     await db.recurring
       .where('category_id')
       .equals(id)
@@ -230,7 +219,13 @@ export async function updateIncome(
   patch: Partial<Pick<Income, 'wallet_id' | 'amount' | 'note' | 'received_on'>>
 ) {
   if (patch.amount !== undefined) patch = { ...patch, amount: storedAmount(patch.amount) };
-  await db.income.update(id, { ...patch, updated_at: now(), dirty: 1 });
+  await db.transaction("rw", db.income, db.history, async () => {
+    const before = await db.income.get(id);
+    if (!before || before.deleted_at) throw new Error("Income no longer exists.");
+    const after = { ...before, ...patch, updated_at: nextTime(before), dirty: 1 as const };
+    await db.income.put(after);
+    await recordChange(db, before, after, "edit");
+  });
 }
 
 export async function deleteIncome(db: AccountDb, id: string) {

@@ -1,3 +1,4 @@
+import { recordChange, nextTime } from "./history.ts";
 import type { AccountDb, Wish } from "./schema";
 import { fromCents, MAX_CENTS } from "../domain/money.ts";
 import { isDate, isTimestamp } from "../utils/validation.ts";
@@ -127,7 +128,7 @@ export const cooldownEnd = (w: Wish) => w.cooling ? Date.parse(w.created_at) + 4
 
 export function purchaseWish(db: AccountDb, id: string, price: number, wallet: string | null,
     category: string | null, date: string) {
-    return db.transaction("rw", [db.wishlist, db.expenses, db.wallets, db.categories], async () => {
+    return db.transaction("rw", [db.wishlist, db.expenses, db.wallets, db.categories, db.history], async () => {
         const item = await active(db, id);
         if (Date.now() < cooldownEnd(item)) throw new Error("The 48-hour waiting period is still active.");
         if (!cents(price) || !price || !isDate(date)) throw new Error("Check your price and purchase date.");
@@ -136,8 +137,12 @@ export function purchaseWish(db: AccountDb, id: string, price: number, wallet: s
             const row = await db.categories.get(category);
             if (!row || row.deleted_at) throw new Error("Choose an existing category.");
         }
+        const previous = await db.expenses.get(id);
         const stamp = changed();
-        await db.expenses.put({ id, category_id: category, amount: fromCents(price), wallet_id: wallet,
-            note: item.name, spent_on: date, created_at: stamp.updated_at, deleted_at: null, ...stamp });
+        if (previous) stamp.updated_at = nextTime(previous);
+        const entry = { id, category_id: category, amount: fromCents(price), wallet_id: wallet,
+            note: item.name, spent_on: date, created_at: stamp.updated_at, deleted_at: null, ...stamp };
+        await db.expenses.put(entry);
+        if (previous) await recordChange(db, previous, entry, "purchase");
     });
 }

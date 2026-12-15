@@ -1,3 +1,4 @@
+import History from "./History";
 import { useLiveQuery } from "dexie-react-hooks";
 import ReceiptPanel from "../receipts/ReceiptPanel";
 import type { ReceiptFields } from "../receipts/parseReceipt";
@@ -43,6 +44,7 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
     const expenseId = editing?.kind === "expense" ? editing.id : undefined;
     const stored = useLiveQuery(async () => expenseId ? (await db.receipts.get(expenseId))?.photo : null, [db, expenseId]);
     const [receipt, setReceipt] = useState<string | null>();
+    const [historyOpen, setHistoryOpen] = useState(false);
     const [receiptOpen, setReceiptOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const photo = receipt === undefined ? stored || null : receipt;
@@ -182,6 +184,11 @@ export default function TransactionSheet({ editor, onClose, actions }: Props) {
                     {alternateDate(date) && <small>{alternateDate(date)}</small>}
                 </label>
             </div>
+            {editing && <button type="button" className="link entry-history" disabled={busy || saving}
+                aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}>
+                {historyOpen ? "Hide edit history" : "View edit history"}
+            </button>}
+            {editing && historyOpen && <History entry={editing} onRestored={onClose} />}
             {!quick && keypad && !receiptOpen && (
                 <AmountKeypad input={field} value={amount} onChange={value => { setAmount(value); setError(""); }} />
             )}

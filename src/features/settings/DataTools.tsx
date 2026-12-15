@@ -19,6 +19,7 @@ export default function DataTools() {
     const db = useDb();
     const csvRef = useRef<HTMLInputElement>(null);
     const jsonRef = useRef<HTMLInputElement>(null);
+    const [history, setHistory] = useState(false);
     const [msg, setMsg] = useState("");
 
     async function run(fn: () => Promise<string>) {
@@ -72,13 +73,17 @@ export default function DataTools() {
                     Includes expenses, receipt photos, income, wallets, transfers, subscriptions, wishlist items, debts, shared bills, categories,
                     budgets, recurring items and goals. Keep this file private and restore it into the same account.
                 </small>
+                <label className="check-line">
+                    <input type="checkbox" checked={history} onChange={e => setHistory(e.target.checked)} />
+                    Include edit history and deleted transactions
+                </label>
                 <div style={{ display: "flex", gap: 8 }}>
                     <button
                         className="primary"
                         onClick={() =>
                             run(
                                 async () =>
-                                    `Backed up ${download(await exportJson(db))} items.`,
+                                    `Backed up ${download(await exportJson(db, history))} items.`,
                             )
                         }
                     >
