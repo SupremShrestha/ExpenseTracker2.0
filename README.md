@@ -7,14 +7,14 @@ An offline-first personal finance app for recording expenses and income, trackin
 - **Expenses:** Record an amount, date, note, and category. Add, edit, or delete entries from Home or Activity.
 - **Receipts** attach a photo to an expense, scan printed text on the device and review suggested fields before saving.
 - **Income and savings:** Log income by date and source. Home summarizes monthly income, spending, saved amount, and savings rate.
-- **Categories and budgets:** Create and color categories, set monthly limits, and review budget progress.
+- **Categories and budgets** support limits by category and a separate monthly limit across all wallets. Track your daily allowance, month-end forecast and spending challenges.
 - **Transaction recovery** lets you compare edits, restore previous versions and recover deleted expenses and income from the recycle bin.
 - **Activity** combines spending and income in a dated history. Search notes, income sources and categories, or filter by type, month, wallet and amount.
 - **Wallets** track balances for cash, bank accounts and other payment methods. Record transfers without changing income, spending or savings rates.
 - **Debts and shared bills** track borrowing, lending, personal shares, due dates and partial or full repayments.
 - **Wishlist** tracks purchase targets, photos, links, prices and savings. Preview wallet balances and upcoming commitments before recording a purchase.
 - **Subscriptions** track monthly, quarterly and yearly renewals, annual costs and average monthly costs. Export upcoming renewals to a calendar app.
-- **Notifications** show category budget milestones and upcoming payments in Khata, with optional device alerts.
+- **Notifications** show overall and category budget milestones and upcoming payments in Khata, with optional device alerts.
 - **Nepal preferences** include rupee formatting, Bikram Sambat dates and Nepali numeral entry.
 - **Forecast** projects wallet balances, shows upcoming shortfalls and estimates daily spending money over 7, 30 or 90 days.
 - **Insights** compares spending across months, tracks budgets, shows a financial calendar and exports PDF and Excel statements.
@@ -44,6 +44,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 | 10 | Receipt photos, on-device OCR and receipt search | Implemented |
 | 11 | PIN lock, device verification and privacy mode | Implemented |
 | 12 | Transaction history, version restore and recycle bin | Implemented |
+| 13 | Monthly budgets, rollover, daily allowances, spending challenges and budget history | Implemented |
 
 ## Technology
 
@@ -89,7 +90,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 
 ## Supabase setup
 
-The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration), [debts migration](#debts-migration), [receipts migration](#receipts-migration) and [transaction history migration](#transaction-history-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
+The base schema includes `categories`, `expenses`, `recurring`, `income` and `goals`. The [wallet migration](#wallet-migration) adds `wallets` and `transfers`. Follow it with the [subscriptions migration](#subscriptions-migration), [wishlist migration](#wishlist-migration), [debts migration](#debts-migration), [receipts migration](#receipts-migration), [transaction history migration](#transaction-history-migration) and [monthly budgets migration](#monthly-budgets-migration). Each row belongs to one authenticated user through `user_id`. Existing projects with the five base tables can go straight to the wallet migration.
 
 For a new Supabase project, open **SQL Editor** and run the following schema and policies. If you already created tables, check that they contain the same columns and types before applying policies; `CREATE TABLE IF NOT EXISTS` does not alter an existing table.
 
@@ -196,7 +197,7 @@ The client uses UUID IDs and `updated_at` timestamps to synchronize rows. Delete
 
 Run [202612130001_wallets.sql](supabase/migrations/202612130001_wallets.sql) in the Supabase SQL Editor after the base schema. This applies to new and existing projects. It adds two tables with owner policies and a nullable `wallet_id` on expenses, income and recurring rules. It preserves existing rows. The built-in Main wallet is represented by a missing or null wallet ID.
 
-The browser automatically upgrades local storage to version 10. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
+The browser automatically upgrades local storage to version 11. If the server reports that the wallets table is missing, Main entries can still sync. Custom wallets, transfers and entries assigned to custom wallets stay queued on that device. **Local changes** indicates this state. Keep a JSON backup and retain browser storage until the migration runs. Select the sync indicator to retry after the migration.
 
 ### Subscriptions migration
 
@@ -218,6 +219,12 @@ Run [202612140002_receipts.sql](supabase/migrations/202612140002_receipts.sql) i
 
 After the receipts migration, run [202612140003_transaction_history.sql](supabase/migrations/202612140003_transaction_history.sql) in the Supabase SQL Editor. It adds a separate history table with per-account access policies and a sync index. Existing transactions stay intact. Until the table exists, edits and deletions still sync through the expense and income tables, while their version history stays on this device. Keep browser data or a backup that includes history. Select the sync indicator after applying the migration to upload pending versions.
 
+### Monthly budgets migration
+
+After transaction history, run [202612150001_monthly_budgets.sql](supabase/migrations/202612150001_monthly_budgets.sql) in the Supabase SQL Editor. It adds a separate table for monthly settings. Each row belongs to one account and applies from a specified month. Category budgets and existing transactions stay intact.
+
+Until the migration runs, monthly settings stay on this device and other tables continue syncing. Keep the browser data or download a JSON backup. Tap the sync indicator after applying the migration.
+
 ### Authentication settings
 
 In the Supabase dashboard:
@@ -233,7 +240,7 @@ After signing in, use the bottom navigation:
 - **Home:** Change the displayed month, see total expenses grouped by category, review recent transactions, and add income. Select **Add expense** to record spending, or **View income** to edit a payment. Use the arrows on Daily spending to browse seven-day periods within the month. Select a bar to see a single day’s amount and select it again to return to the seven-day total.
 - **Wallets** appear on Home. Choose **+ Wallet** to enter a name and an opening balance, or select a custom wallet to edit it. Main starts at zero and includes all previous entries. Balances include all recorded dates regardless of the month shown. Use **Transfer** to move money and **Transfers** to review or reverse it. Wallets linked to a loan, shared bill or payment stay available for its history. Move other linked entries, wishlist items, subscriptions and recurring rules and remove linked transfers before deleting a wallet.
 - **Activity** shows income, expenses and net change for the selected month or all months. Select an ordinary row to edit or delete it. Select a shared expense to open its bill in Plan. The list displays the newest 200 matches. Totals include every match. Selecting a wallet also sets the default wallet for new entries from Activity.
-- **Insights** includes Summary, Calendar and Reports. Set monthly budgets under **Settings → Categories**.
+- **Insights** includes Summary, Budget, Forecast, Calendar and Reports. Set an overall spending limit under **Budget** and individual category limits under **Settings → Categories**.
 - **Plan** has five sections for Goals, Wishlist, Debts, Subscriptions and Recurring. The selected section persists in the current tab.
 - **Settings:** Change the theme, manage categories and their budgets, back up or restore data, and sign out.
 
@@ -267,11 +274,22 @@ The sync indicator shows **Synced**, **Syncing**, **Offline**, **Local changes**
 
 - Select **Plan → Subscriptions → + Subscription** and enter the service, bill amount, cycle, first renewal and optional wallet. Choose an existing subscription to edit, pause, resume or delete tracking. Pausing affects Khata only. The next renewal uses the original billing day whenever possible. Active plans contribute 12, 4 or 1 bills to the annual estimate for monthly, quarterly or yearly billing respectively.
 - Subscriptions are reminders. They appear in **Insights → Calendar** without changing spending, reports or wallet balances. Record the expense separately or use a recurring expense for monthly payments. A recurring rule and a subscription produce independent reminders.
-- The **bell** displays the highest reached milestone for each category budget (80% or 100%) using spending through today. It also shows the next three days of renewals and unposted recurring entries, including today. Reading a reminder clears it for that occurrence or monthly milestone on this device.
+- The **bell** displays the highest reached milestone for the overall budget and each category budget (80% or 100%) using spending through today. It also shows the next three days of renewals and unposted recurring entries, including today. Reading a reminder clears it for that occurrence or monthly milestone on this device.
 - **Settings → Notifications** optionally enables device notifications while Khata is open or when you return. Names and amounts stay inside the app. Delivery depends on browser support and permission. There is no background push service.
 - For reminders when Khata is closed, use **Plan → Download renewal calendar** and import the `.ics` file into a calendar app. The file contains service names and renewals for the next 12 months at 9 AM local time, with a reminder three days ahead. Calendar apps may apply their own notification settings. The import is a snapshot. Later edits, pauses and deletions in Khata do not update it.
 - **Settings → Nepal** controls rupee formatting and secondary Bikram Sambat dates on this device. The calendar shows the Gregorian day above the BS day. Select a day for its full BS date when supported by the converter. Billing cycles, stored dates and exports continue to use Gregorian dates. Changing the number display does not convert balances.
 - **Quick entry** accepts `रु २५० चिया`, `Rs 250 tea` and `NPR 250 tea`. **Home → + Wallet** includes eSewa and Khalti name shortcuts for manual tracking.
+
+### Monthly budgets and spending challenges
+
+Open **Insights → Budget**, choose a month and select **Set monthly budget**. The limit and challenges repeat until the next change. **Edit budget** applies from the selected month. **Stop budget from this month** preserves earlier settings and any later changes already scheduled. Once a budget is active, tap the daily allowance on Home to open its details.
+
+- **Spending** includes recorded expenses through today across all wallets, including uncategorized entries and your share of shared bills. Income, transfers, loans and repayments do not affect the limit. Category budgets remain independent.
+- **Rollover** is optional. It adds the unused portion of last month’s base limit for one month only. Overspending never reduces the next limit. Future months show rollover as pending. Editing a prior expense recalculates the next month’s rollover.
+- **Daily allowance** subtracts recorded spending and upcoming costs from the limit including rollover, divides by days remaining including today, rounds down to cents and stops at zero. **How this works** shows future-dated entries, upcoming recurring expenses and subscription renewals separately. A manually logged subscription can also appear as an upcoming renewal. Use **Insights → Forecast** to check cash balances, debt payments and reserved savings.
+- **Month-end forecast** uses the larger of spending projected at the current daily pace and spending plus known upcoming costs. A future month shows planned costs. A completed month shows actual spending.
+- **Challenges** can run together or separately. Set a percentage reduction against the previous full month’s recorded spending, a no-spend day goal, or both. A reduction target needs prior spending. A no-spend goal is capped at the number of days in the month. Filled dates have no spending recorded. Today counts provisionally and future days are excluded. Select a date to see its spending.
+- **Budget history** compares the selected month with five previous months. Select a row to open an earlier month. The monthly settings and stop dates are included in standard JSON backups.
 
 ### Cash flow forecast
 
@@ -325,7 +343,7 @@ Use **Settings → Backup & restore** before clearing browser data or moving to 
 
 ### Full JSON backup
 
-The recommended backup contains active expenses, receipt photos, income, categories (including budgets and colors), recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. By default, the file excludes edit history, deleted rows and local sync metadata. Restore merges items by ID, keeps newer local versions and queues new or updated active rows for sync. Items absent from the backup stay on the device.
+The recommended backup contains active expenses, receipt photos, income, categories (including budgets and colors), monthly limits and challenges, recurring rules, savings goals, wallets, transfers, subscriptions, debts, shared bills, repayments and wishlist items including thumbnails. Older backups without wallet information use Main. By default, the file excludes edit history, deleted rows and local sync metadata. Restore merges items by ID, keeps newer local versions and queues new or updated active rows for sync. Items absent from the backup stay on the device.
 
 Select **Include edit history and deleted transactions** before downloading to preserve past amounts, notes and recycle bin entries. Keep this file private. Importing a bin only fills missing records on this device. Archived deletions never queue a delete for another device. Recover a transaction from the bin to sync it as an active entry.
 
@@ -358,7 +376,7 @@ The sign-in screen loads first. Account data and navigation load once the app id
 
 ## Testing changes
 
-Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, version recovery, recycle bin restores, history sync before and after migration, spending comparisons, calendar previews, forecast balances and shortfalls, receipt parsing and sync, app lock and recovery, statement totals, validation and backup restores.
+Run `npm run check` after installing dependencies. The Node tests use an in-memory IndexedDB and simulated sync responses. They cover database upgrades, offline writes, recurring rules, version recovery, recycle bin restores, history sync before and after migration, spending comparisons, budget rollover, daily allowances, calendar previews, forecast balances and shortfalls, receipt parsing and sync, app lock and recovery, statement totals, validation and backup restores.
 
 Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. On a machine with Google Chrome installed, you can use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead.
 

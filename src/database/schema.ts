@@ -134,7 +134,16 @@ export interface Revision extends SyncRecord {
   receipt_change: 'added' | 'removed' | 'replaced' | null;
 }
 
+// id is the first month (YYYY-MM) for which these settings apply.
+export interface Budget extends SyncRecord {
+  limit_cents: number;
+  rollover: boolean;
+  reduce_percent: number;
+  free_days: number;
+}
+
 export type AccountDb = Dexie & {
+  budgets: EntityTable<Budget, 'id'>;
   history: EntityTable<Revision, 'id'>;
   receipts: EntityTable<Receipt, 'id'>;
   debts: EntityTable<DebtEntry, 'id'>;
@@ -219,6 +228,7 @@ function createDb(name: string) {
     expenses: 'id, spent_on, category_id, updated_at, dirty, wallet_id, deleted_at',
     income: 'id, received_on, updated_at, dirty, wallet_id, deleted_at',
   });
+  db.version(11).stores({ budgets: 'id, updated_at, dirty' });
   return db;
 }
 

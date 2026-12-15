@@ -4,7 +4,7 @@ import type { DateRange } from "../../database/queries";
 import { useStatement } from "../../hooks/useStatement";
 import { useAmounts } from "../privacy/context";
 import { isDate } from "../../utils/validation";
-import { monthRange, weekRange } from "./period";
+import { monthRange, weekRange } from "../../domain/period";
 
 const periods = ["Week", "Month", "Year", "Custom"] as const;
 type Period = typeof periods[number];

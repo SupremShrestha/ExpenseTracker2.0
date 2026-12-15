@@ -1,3 +1,4 @@
+import { BudgetShortcut } from "../insights/MonthlyBudget";
 import type { TransactionActions } from "../transactions/TransactionSheet";
 import Wallets from "../wallets/Wallets";
 import { spendingByCategory, summarize } from "../../domain/transactions";
@@ -17,10 +18,12 @@ type Props = {
     setMonth: (m: string) => void;
     onAddIncome: () => void;
     actions: TransactionActions;
+    date: string;
+    onBudget: () => void;
     onSeeAll: () => void;
 };
 
-export default function Home({ month, setMonth, actions, onAddIncome, onSeeAll }: Props) {
+export default function Home({ month, setMonth, actions, onAddIncome, onSeeAll, date, onBudget }: Props) {
     const { fmtCents } = useAmounts();
     const receipts = useReceiptIds();
     const rows = useTransactions(month) ?? [];
@@ -47,6 +50,7 @@ export default function Home({ month, setMonth, actions, onAddIncome, onSeeAll }
                 <SpendingChart key={month} month={month} expenses={expenses} />
             </div>
 
+            {month === date.slice(0, 7) && <BudgetShortcut today={date} open={onBudget} />}
             <Wallets />
 
             <div className="ledger dashboard-grid">

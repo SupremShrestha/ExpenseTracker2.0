@@ -1,3 +1,4 @@
+import { currentLimit } from "../../database/budgets.ts";
 import type { AccountDb } from "../../database/schema";
 import { readCategories, readExpenses } from "../../database/queries.ts";
 import { readSchedule } from "../../database/statements.ts";
@@ -15,19 +16,23 @@ export type Alert = {
 
 export async function readAlerts(db: AccountDb, today: string) {
     const month = today.slice(0, 7);
-    const [categories, expenses] = await Promise.all([
+    const [overall, categories, expenses] = await Promise.all([
+        currentLimit(db, month),
         readCategories(db), readExpenses(db, { start: month + "-01", end: today }),
     ]);
     const spent = spendingByCategory(expenses);
     const alerts: Alert[] = [];
-    for (const category of categories) {
-        const limit = toCents(category.budget ?? 0);
-        const amount = spent.get(category.id) ?? 0;
+    const budgets = categories.map(c => ({
+        id: c.id, name: c.name, limit: toCents(c.budget ?? 0), amount: spent.get(c.id) ?? 0,
+    }));
+    if (overall) budgets.unshift({ id: "overall", name: "Monthly budget", limit: overall,
+        amount: expenses.reduce((n, row) => n + row.amountCents, 0) });
+    for (const { id, name, limit, amount } of budgets) {
         if (!limit || amount * 5 < limit * 4) continue;
         const threshold = amount >= limit ? 100 : 80;
         alerts.push({
-            id: `budget:${month}:${category.id}:${threshold}`,
-            title: category.name, amount, limit, label: threshold + "% of budget reached",
+            id: `budget:${month}:${id}:${threshold}`,
+            title: name, amount, limit, label: threshold + "% of budget reached",
         });
     }
 

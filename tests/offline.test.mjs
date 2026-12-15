@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openAccountDb } from "../src/database/schema.ts";
+import { currentLimit, saveBudget, stopped } from "../src/database/budgets.ts";
 import { saveWallet, addTransfer } from "../src/database/wallets.ts";
 import { addExpense, addRecurring, deleteExpense, updateExpense } from "../src/database/writes.ts";
 import { previewRecovery, readHistory, recover } from "../src/database/history.ts";
@@ -25,6 +26,42 @@ function context(db, userId, fetch, signal = new AbortController().signal) {
     });
     return { db, userId, client, signal };
 }
+
+test("monthly budgets queue until migration and sync by owner and effective month", async t => {
+    const first = await open(t);
+    const second = await open(t);
+    let migrated = false;
+    let remote;
+    const fetch = async (url, options) => {
+        const request = new URL(url);
+        if (!request.pathname.endsWith("/monthly_budgets")) return Response.json([]);
+        if (!migrated) return Response.json({ code: "PGRST205", message: "Missing budgets" }, { status: 404 });
+        if (options.method === "POST") {
+            assert.equal(request.searchParams.get("on_conflict"), "user_id,id");
+            [remote] = JSON.parse(options.body);
+            assert.equal(remote.user_id, "owner");
+            assert.equal(remote.id, "2026-12");
+            return new Response(null, { status: 201 });
+        }
+        assert.equal(request.searchParams.get("user_id"), "eq.owner");
+        return Response.json(remote ? [remote] : []);
+    };
+    const source = context(first, "owner", fetch);
+    const other = context(second, "owner", fetch);
+    await saveBudget(first, "2026-12", { ...stopped, limit_cents: 120000 });
+    assert.equal(await syncOnce(source), true);
+    assert.equal((await first.budgets.get("2026-12")).dirty, 1);
+    migrated = true;
+    assert.equal(await syncOnce(source), false);
+    assert.equal((await first.budgets.get("2026-12")).dirty, 0);
+    await syncOnce(other, true);
+    assert.equal(await currentLimit(second, "2027-01"), 120000);
+    await saveBudget(second, "2026-12", stopped);
+    await syncOnce(other);
+    await syncOnce(source);
+    assert.equal(await currentLimit(first, "2027-01"), 0);
+    assert.equal(await first.budgets.count(), 1);
+});
 
 test("history queued before migration syncs and can be reverted on another device", async t => {
     const first = await open(t);
@@ -275,7 +312,7 @@ test("upgrading a v3 account preserves pending recurring expenses and their IDs"
     legacy.close();
 
     const db = await open(t, user);
-    assert.equal(db.verno, 10);
+    assert.equal(db.verno, 11);
     assert.deepEqual(await db.recurring.toArray(), [{ ...rule, kind: "expense" }]);
 });
 

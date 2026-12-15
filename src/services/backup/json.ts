@@ -1,3 +1,4 @@
+import { validBudget } from "../../database/budgets.ts";
 import { recordChange, validRevision } from "../../database/history.ts";
 import { validPhoto } from "../../database/receipts.ts";
 import { validDebt } from "../../database/debts.ts";
@@ -19,6 +20,11 @@ type SetDef = {
 };
 
 const liveSets = (db: AccountDb): SetDef[] => [
+    {
+        key: "monthly_budgets",
+        table: db.budgets as unknown as Table<any, string>,
+        valid: validBudget, fix: r => r,
+    },
     {
         key: "wallets",
         table: db.wallets as unknown as Table<any, string>,
@@ -178,7 +184,7 @@ export async function importJson(db: AccountDb, text: string) {
             for (const raw of rows) {
                 if (
                     !raw ||
-                    !isUuid(raw.id) ||
+                    (s.key !== "monthly_budgets" && !isUuid(raw.id)) ||
                     (raw.wallet_id != null && !isUuid(raw.wallet_id)) ||
                     (raw.category_id != null && !isUuid(raw.category_id)) ||
                     !isTimestamp(raw.updated_at) ||

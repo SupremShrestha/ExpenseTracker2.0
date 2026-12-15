@@ -2,7 +2,7 @@ import { alternateDate } from "../../utils/region";
 import { useState } from "react";
 import { useSchedule, useStatement } from "../../hooks/useStatement";
 import { useAmounts } from "../privacy/context";
-import { monthDays, monthRange } from "./period";
+import { monthDays, monthRange } from "../../domain/period";
 
 function byDate<T extends { date: string }>(rows: T[]) {
     const result = new Map<string, T[]>();

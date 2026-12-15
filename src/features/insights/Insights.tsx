@@ -3,6 +3,7 @@ import { lazy, useState } from "react";
 import { useCategoryLookup, useExpenses, useTransactions } from "../../hooks/useData";
 import MonthNav from "../../components/ui/MonthNav";
 import Budgets from "./Budgets";
+import MonthlyBudget from "./MonthlyBudget";
 import Pace from "./Pace";
 import Calendar from "./Calendar";
 import Forecast from "./Forecast";
@@ -13,18 +14,20 @@ import "./insights.css";
 const Charts = lazy(() => import("./Charts"));
 const Yearly = lazy(() => import("./Yearly"));
 
-const views = ["Summary", "Forecast", "Calendar", "Reports"] as const;
+const views = ["Summary", "Budget", "Forecast", "Calendar", "Reports"] as const;
 
 export default function Insights({
     month,
     setMonth,
     date,
+    openBudget,
 }: {
+    openBudget?: boolean;
     date: string;
     month: string;
     setMonth: (m: string) => void;
 }) {
-    const [view, setView] = useState<typeof views[number]>("Summary");
+    const [view, setView] = useState<typeof views[number]>(openBudget ? "Budget" : "Summary");
     return (
         <>
             <div className="insight-tabs" role="group" aria-label="Insights view">
@@ -32,7 +35,8 @@ export default function Insights({
                     <button key={tab} aria-pressed={tab === view} onClick={() => setView(tab)}>{tab}</button>
                 ))}
             </div>
-            {(view === "Summary" || view === "Calendar") && <MonthNav month={month} onChange={setMonth} />}
+            {(view === "Summary" || view === "Budget" || view === "Calendar") && <MonthNav month={month} onChange={setMonth} />}
+            {view === "Budget" && <MonthlyBudget key={month} month={month} today={date} setMonth={setMonth} />}
             {view === "Summary" && <Summary month={month} today={date} />}
             {view === "Calendar" && <Calendar key={month} month={month} today={date} />}
             {view === "Forecast" && <Forecast today={date} />}

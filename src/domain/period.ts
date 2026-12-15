@@ -1,6 +1,6 @@
-import type { Spending, Transaction } from "../../domain/transactions";
-import { spendingByCategory, summarize } from "../../domain/transactions.ts";
-import { shiftMonth } from "../../utils/format.ts";
+import type { Spending, Transaction } from "./transactions";
+import { spendingByCategory, summarize } from "./transactions.ts";
+import { shiftMonth } from "../utils/format.ts";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

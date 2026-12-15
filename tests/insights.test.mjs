@@ -5,7 +5,7 @@ import { openAccountDb } from "../src/database/schema.ts";
 import { addExpense, addRecurring, deleteExpense, saveTransaction } from "../src/database/writes.ts";
 import { addTransfer, saveWallet } from "../src/database/wallets.ts";
 import { readSchedule, readStatement } from "../src/database/statements.ts";
-import { monthRange, monthStats, weekRange } from "../src/features/insights/period.ts";
+import { monthRange, monthStats, weekRange } from "../src/domain/period.ts";
 import { generateRecurring } from "../src/services/recurringLogic.ts";
 
 async function open(t) {

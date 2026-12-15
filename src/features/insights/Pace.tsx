@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useAmounts } from "../privacy/context";
 import { shiftMonth } from "../../utils/format";
-import { monthStats } from "./period";
+import { monthStats } from "../../domain/period";
 import type { Transaction, Spending } from "../../domain/transactions";
 
 function cumulative(values: number[]) {
