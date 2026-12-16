@@ -1,6 +1,6 @@
 # Khata · Expense Tracker
 
-An offline-first personal finance app for recording expenses and income, tracking budgets and savings goals, and reviewing spending over time. The app stores data in the browser first, then synchronizes it to the signed-in user's Supabase account when a connection is available. It can also be installed as a Progressive Web App (PWA) on supported devices.
+An offline-first personal finance app for recording expenses and income, tracking budgets and savings goals, and reviewing spending over time. Khata saves records locally and syncs them to the signed-in user's Supabase account when online. Use the web app, install it as a Progressive Web App (PWA), or build the [Android APK with home screen widgets](#android-app-and-widgets).
 
 ## Features
 
@@ -48,6 +48,7 @@ Transaction calculations use integer cents. The original expense and income tabl
 
 ## Technology
 
+- [Capacitor 8 for Android](https://capacitorjs.com/docs/v8/android) and native [Android widgets](https://developer.android.com/develop/ui/views/appwidgets)
 - React 19 and TypeScript
 - Vite 8
 - Dexie and IndexedDB for local persistence and live UI updates
@@ -364,6 +365,8 @@ Use `YYYY-MM-DD` dates and decimal points for amounts. Quote amounts containing 
 | --- | --- |
 | `npm run dev` | Start the Vite development server. |
 | `npm run build` | Type-check the app and create the production build in `dist/`. |
+| `npm run android:apk` | Build and sign the Android APK with widgets. |
+| `npm run android:sync` | Bundle web assets and update the Android project. |
 | `npm run preview` | Serve the production build locally for a preview. |
 | `npm test` | Run local regression tests with Node.js 22.6+ (no Supabase account required). |
 | `npm run lint` | Run Oxlint. |
@@ -373,6 +376,62 @@ Use `YYYY-MM-DD` dates and decimal points for amounts. Quote amounts containing 
 The PWA service worker is generated as part of the production build. Deploy the contents of `dist/` to a static host configured to serve `index.html` for app routes. Use HTTPS in production so browsers can install the PWA and run its service worker.
 
 The sign-in screen loads first. Account data and navigation load once the app identifies the account. Charts, Plan, and Settings load on demand. The service worker precaches these files for offline use, so the first installation still downloads the full app.
+
+## Android app and widgets
+
+### Install and sign in
+
+1. Transfer the signed `android/Khata.apk` to an Android phone and open it in Files. Android may prompt you to allow installation from the file manager. The minimum Android SDK is 24. Use an up-to-date Android System WebView.
+2. Sign in online with the same account you use on the web. Wait for **Synced** before comparing the two apps. Each has separate local storage. Sync pending browser changes first and set up the PIN, privacy settings and widget preferences on the phone. The APK includes its web assets and works offline after the initial sign-in.
+3. For Google sign-in, email confirmation and password recovery, add `app.khata.ledger://auth/callback` to **Supabase → Authentication → URL Configuration → Redirect URLs** alongside the web URLs. Keep the existing site URL. The Android client uses [Supabase mobile deep links](https://supabase.com/docs/guides/auth/native-mobile-deep-linking) and PKCE. Open the link on the device where the flow started. Existing email and password sign-in works without this addition.
+
+### Use the widgets
+
+Open **Settings → Home screen widgets** in the APK. Tap **Pin Quick Add** or **Pin Budget**. If the launcher requires manual placement, long-press a blank part of the home screen, open **Widgets** and find Khata.
+
+- **Quick Add** opens an expense or income draft. Review it and tap Save. If app lock is active, unlock Khata first. An open draft takes priority over another widget tap.
+- **Budget** opens the current month in Insights. By default it hides amounts. Enable **Show amounts on the home screen** to display monthly spending through today and the daily allowance when a budget exists. Anyone with access to the home screen can see these totals. Hiding amounts, enabling the PIN lock or signing out clears the displayed numbers.
+- The budget widget shows a dated snapshot from the Android app. Open Khata to refresh after changes on another device. Its periodic refresh hides outdated totals. The widget never signs in or fetches data on its own.
+
+Android uses the system document picker for saving backups, statements and calendar files. Device verification and web notification support depend on the WebView. PIN lock and in-app alerts are available separately.
+
+### Build and update
+
+Use Node.js 22.12+, JDK 21, Android SDK platform 36, platform tools and build tools 35.0.0. Set `JAVA_HOME` and `ANDROID_HOME`, then configure the public Supabase values in `.env.local` as above. Run from the project root.
+
+```sh
+npm ci
+npm run android:apk
+```
+
+The first build creates a local signing key and a random password inside `android/.signing/`. **Back up this directory privately.** Keep both files together in encrypted storage and exclude them from commits and shared downloads. Future updates require the same key and package ID. The build uses the nearest reachable v-prefixed Git tag, defaulting to v1.1.0 before the first tag. Set `KHATA_TAG=v1.1.1` to build a specific release. Install the newer APK over the old one to retain app storage. Uninstalling can erase unsynced data.
+
+`npm run android:apk` includes a fresh web bundle, Capacitor sync, Robolectric widget and update tests and a signed release build. Only the APK in `android/Khata.apk` needs to be transferred. The APK and private key are excluded from Git. For Android Studio development, run `npm run android:sync` then `npx cap open android`. The Android bundle lives in `dist-android/` and excludes the PWA service worker. Deploying the website leaves installed APKs unchanged.
+
+### In-app Android updates
+
+Install the signed **1.1.0** APK over the original app once. Keep the app installed so your local records and settings stay in place. Wait for sync before updating. Future releases appear in **Settings → About Khata**, with the installed and latest versions, release notes and **Check for updates**.
+
+Khata checks [the latest public GitHub release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) when you open the unlocked ledger. A returning session checks again after an hour. No account details or financial records are sent to GitHub. Tap **Later** to hide the notice for this session, or **Download update** to fetch the APK. Khata checks the size, SHA-256, package name, version and signing certificate. **Install update** opens the [Android installation flow](https://developer.android.com/reference/android/content/pm/PackageManager#canRequestPackageInstalls()). If prompted, allow installation from Khata, return to the app and confirm the update. You can revoke that permission afterwards.
+
+#### Configure releases once
+
+1. Back up `android/.signing/` privately on the original build machine. The workflow checks the public certificate fingerprint against the original Khata APK. Keep the key and password out of Git, issue reports, screenshots and release assets.
+2. Verify that the [repository Actions secrets](https://github.com/SupremShrestha/ExpenseTracker2.0/settings/secrets/actions) include `SUPABASE_URL` and `SUPABASE_ANON_KEY`, as used by the existing keep-awake workflow. Use only the public Supabase key for the app.
+3. To let GitHub Actions sign releases, store the original keystore and password as two additional Actions secrets. Only do this if you trust the repository's workflows and everyone who can change them. With [GitHub CLI](https://cli.github.com/manual/gh_secret_set) installed and signed in, run these commands from the project root. They send the secrets directly to this repository without printing them.
+
+```sh
+base64 < android/.signing/khata.p12 | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64 --repo SupremShrestha/ExpenseTracker2.0
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo SupremShrestha/ExpenseTracker2.0 < android/.signing/password
+```
+
+#### Ship an update
+
+Push the changes including `.github/workflows/android-release.yml` and the Android project. [Publish a new stable release](https://github.com/SupremShrestha/ExpenseTracker2.0/releases/new) from the tested commit. Pick a higher tag, starting with `v1.1.1`, mark it as latest and write short notes for the in-app notice. Use `vMAJOR.MINOR.PATCH` with a positive major version, no leading zeros and up to three digits per field. The [Android version code](https://developer.android.com/studio/publish/versioning) is 30,000,000 + major × 1,000,000 + minor × 1,000 + patch.
+
+The **Android release** workflow runs checks, builds an unsigned APK and hands it to a separate signing job. After verifying the signature, that job attaches `Khata.apk` to the release. A plain push, draft or prerelease does not distribute an update. Until the APK is attached, the app shows that the build is pending.
+
+To keep signing local or use [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), disable the Android release workflow, build with `KHATA_TAG=v1.1.1 npm run android:apk` using the matching tag and original signing key, then attach `android/Khata.apk` to the draft before publishing it. The in-app checker works with either publishing method.
 
 ## Testing changes
 

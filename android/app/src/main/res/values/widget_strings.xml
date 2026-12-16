@@ -1,0 +1,15 @@
+<resources>
+    <string name="quick_widget">Khata · Quick Add</string>
+    <string name="budget_widget">Khata · Budget</string>
+    <string name="quick_description">Record an expense or income.</string>
+    <string name="budget_description">Review your daily allowance and monthly spending.</string>
+    <string name="add_expense">+ Expense</string>
+    <string name="add_income">+ Income</string>
+    <string name="month_spent">Spent this month</string>
+    <string name="allowance">Daily allowance</string>
+    <string name="hidden_amount">••••</string>
+    <string name="spent_amount">%1$s spent this month</string>
+    <string name="set_budget">Tap to set a monthly budget</string>
+    <string name="hidden_budget">Amounts hidden · Open Khata</string>
+    <string name="refresh_budget">Open Khata to refresh</string>
+</resources>

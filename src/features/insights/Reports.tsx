@@ -1,3 +1,4 @@
+import { downloadFile } from "../../mobile/android";
 import { useState } from "react";
 import { validRange } from "../../database/statements";
 import type { DateRange } from "../../database/queries";
@@ -38,13 +39,7 @@ export default function Reports({ month, today }: { month: string; today: string
             const blob = format === "pdf"
                 ? (await import("../../services/reports/pdf")).pdfStatement(statement)
                 : await (await import("../../services/reports/excel")).excelStatement(statement);
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = `Khata-${statement.start}-to-${statement.end}.${format}`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
+            await downloadFile(`Khata-${statement.start}-to-${statement.end}.${format}`, blob);
         } catch {
             setError("Couldn’t create this statement. Try a shorter date range or the other file format.");
         } finally {

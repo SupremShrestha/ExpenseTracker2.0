@@ -1,3 +1,4 @@
+import { downloadFile } from "../../mobile/android";
 import { renewalCalendar } from "../../services/renewalCalendar";
 import { shiftMonth } from "../../utils/format";
 import { useState } from "react";
@@ -92,15 +93,12 @@ export default function Subscriptions({ date }: { date: string }) {
     const active = ordered.filter(r => !r.item.paused);
     const hasRenewals = active.length > 0 && active[0].next < shiftMonth(date.slice(0, 7), 12) + date.slice(7);
 
-    function download() {
+    const [exportError, setExportError] = useState(false);
+    async function download() {
         const file = new Blob([renewalCalendar(rows, date)], { type: "text/calendar;charset=utf-8" });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(file);
-        link.download = "Khata-renewals-" + date + ".ics";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
+        setExportError(false);
+        try { await downloadFile("Khata-renewals-" + date + ".ics", file); }
+        catch { setExportError(true); }
     }
     return (
         <section className="card subscriptions" aria-label="Subscriptions">
@@ -134,6 +132,7 @@ export default function Subscriptions({ date }: { date: string }) {
             {hasRenewals && (
                 <div className="calendar-export">
                     <button className="link" onClick={download}>Download renewal calendar ↓</button>
+                    {exportError && <small role="alert">Calendar file was not saved.</small>}
                     <small>Import the next 12 months into your calendar. Includes service names and three-day reminders. Changes in Khata won’t update the file.</small>
                 </div>
             )}

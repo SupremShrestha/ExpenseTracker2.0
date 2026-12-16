@@ -10,9 +10,15 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "check": "npm run lint && npm test && npm run build"
+    "check": "npm run lint && npm test && npm run build",
+    "android:sync": "tsc -b && vite build --mode android && cap sync android",
+    "android:apk": "node --experimental-strip-types scripts/android-apk.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.7.1",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.119.0",
     "@tesseract.js-data/eng": "^1.0.0",
@@ -29,6 +35,7 @@
     "write-excel-file": "^4.1.13"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",

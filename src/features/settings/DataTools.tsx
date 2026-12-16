@@ -1,17 +1,11 @@
+import { downloadFile } from "../../mobile/android";
 import { useRef, useState } from "react";
 import { useDb } from "../../hooks/useDb";
 import { exportCsv, importCsv } from "../../services/backup/csv";
 import { exportJson, importJson } from "../../services/backup/json";
 
-function download({ filename, blob, count }: { filename: string; blob: Blob; count: number }) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+async function download({ filename, blob, count }: { filename: string; blob: Blob; count: number }) {
+    await downloadFile(filename, blob);
     return count;
 }
 
@@ -83,7 +77,7 @@ export default function DataTools() {
                         onClick={() =>
                             run(
                                 async () =>
-                                    `Backed up ${download(await exportJson(db, history))} items.`,
+                                    `Backed up ${await download(await exportJson(db, history))} items.`,
                             )
                         }
                     >
@@ -111,7 +105,7 @@ export default function DataTools() {
                         onClick={() =>
                             run(
                                 async () =>
-                                    `Exported ${download(await exportCsv(db))} expenses.`,
+                                    `Exported ${await download(await exportCsv(db))} expenses.`,
                             )
                         }
                     >

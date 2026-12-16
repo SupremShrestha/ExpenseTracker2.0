@@ -1,3 +1,4 @@
+import { android, authRedirect } from "../../mobile/android";
 import { AuthLayout } from "./AuthLayout";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -37,6 +38,7 @@ export default function Login() {
             const { data, error: err } = await supabase.auth.signUp({
                 email,
                 password,
+                options: android ? { emailRedirectTo: authRedirect } : undefined,
             });
             if (err) setError(err.message);
             else if (!data.session)
@@ -45,7 +47,7 @@ export default function Login() {
             const { error: err } = await supabase.auth.resetPasswordForEmail(
                 email,
                 {
-                    redirectTo: window.location.origin,
+                    redirectTo: authRedirect,
                 },
             );
             if (err) setError(err.message);
@@ -60,13 +62,19 @@ export default function Login() {
     async function google() {
         setBusy(true);
         setError("");
-        const { error: err } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: { redirectTo: window.location.origin },
-        });
-        // On success the browser leaves for Google, so there's nothing more to do here
-        if (err) {
-            setError(err.message);
+        try {
+            const { data, error: err } = await supabase.auth.signInWithOAuth({
+                provider: "google",
+                options: { redirectTo: authRedirect, skipBrowserRedirect: android },
+            });
+            if (err) setError(err.message);
+            else if (android) {
+                const { Browser } = await import("@capacitor/browser");
+                await Browser.open({ url: data.url });
+            }
+        } catch {
+            setError("Couldn’t start Google sign-in. Try again or use email.");
+        } finally {
             setBusy(false);
         }
     }

@@ -1,3 +1,6 @@
+import Updates from "../mobile/Updates";
+import { android } from "../mobile/android";
+import { WidgetSync } from "../mobile/Widgets";
 import PrivacyTools from "../features/privacy/PrivacyTools";
 import Notifications from "../features/notifications/Notifications";
 import { region, subscribeRegion } from "../utils/region";
@@ -109,6 +112,7 @@ export default function Shell({
         };
     }, []);
     const [month, setMonth] = useState(() => today().slice(0, 7)); // 'YYYY-MM'
+    const [budgetVisit, setBudgetVisit] = useState(0);
     const [focusBudget, setFocusBudget] = useState(false);
     const [focusDebt, setFocusDebt] = useState<string>();
     const [sheet, setSheet] = useState<Editor | null>(null);
@@ -127,6 +131,13 @@ export default function Shell({
     useEffect(() => {
         function openShortcut() {
             const hash = window.location.hash;
+            if (hash === "#/budget") {
+                setMonth(today().slice(0, 7));
+                setFocusBudget(true);
+                setBudgetVisit(n => n + 1);
+                window.location.replace("#/insights");
+                return;
+            }
             if (hash !== "#/add-expense" && hash !== "#/add-income") return;
             setSheet({ editing: null, kind: hash === "#/add-income" ? "income" : "expense" });
             window.history.replaceState(window.history.state, "", "#/home");
@@ -140,6 +151,7 @@ export default function Shell({
 
     return (
         <>
+            {android && <WidgetSync date={date} />}
             <header className="topbar">
                 <div className="topbar-inner">
                     <button className="home-link" onClick={() => go("home")} aria-label="Khata home"><Brand /></button>
@@ -178,6 +190,7 @@ export default function Shell({
                         )}
                     </div>
                 )}
+                {android && <Updates settings={route === "settings"} />}
                 {route === "home" && (
                     <Home
                         month={month}
@@ -194,7 +207,7 @@ export default function Shell({
                         onAdd={(kind, walletId) => setSheet({ editing: null, kind, walletId })} />
                 )}
                 {route === "insights" && (
-                    <Insights openBudget={focusBudget} date={date} month={month} setMonth={setMonth} />
+                    <Insights key={budgetVisit} openBudget={focusBudget} date={date} month={month} setMonth={setMonth} />
                 )}
                 {route === "plan" && <LazySection><Plan date={date} focusId={focusDebt} /></LazySection>}
                 {route === "settings" && (

@@ -9,6 +9,7 @@ import "./privacy.css";
 export default function PrivacyGate({ children, signOut }: { children: ReactNode; signOut: () => void }) {
     const db = useDb();
     const [unlocked, setUnlocked] = useState<string | null>(null);
+    const [lockingId, setLockingId] = useState<string>();
     const [error, setError] = useState("");
     const settings = useLiveQuery(async () => {
         try {
@@ -20,9 +21,15 @@ export default function PrivacyGate({ children, signOut }: { children: ReactNode
     const active = !!lock && unlocked === lock.id;
     const minutes = lock?.minutes;
     const lockNow = useCallback(() => {
+        // Hide the ledger immediately. Wait for the new lock ID before
+        // accepting input so the database update cannot reset a typed PIN.
         setUnlocked(null);
-        lockAll(db).catch(() => setError("This tab locked. Check other tabs separately."));
-    }, [db]);
+        setLockingId(lock?.id);
+        lockAll(db).catch(() => {
+            setLockingId(undefined);
+            setError("This tab locked. Check other tabs separately.");
+        });
+    }, [db, lock?.id]);
 
     // Cover the page immediately in the background. A short camera/file-picker
     // visit can return to a draft, while an idle session loses access to Shell.
@@ -68,6 +75,7 @@ export default function PrivacyGate({ children, signOut }: { children: ReactNode
     }, [active, minutes]);
 
     if (settings === undefined) return <p className="muted center">Opening Khata…</p>;
+    if (lock && lock.id === lockingId) return <p className="muted center" role="status">Locking Khata…</p>;
     if (!settings) return <p role="alert" className="center">Couldn’t read privacy settings. <button onClick={() => location.reload()}>Retry</button></p>;
     function toggle() {
         setError("");

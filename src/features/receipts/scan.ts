@@ -10,6 +10,7 @@ export async function scan(photo: string, signal: AbortSignal, report: (status: 
     const langPath = new URL(".", new URL(model, location.href)).href;
     const worker = await createWorker("eng", OEM.LSTM_ONLY, {
         workerPath, corePath, langPath, workerBlobURL: false, cacheMethod: "none",
+        gzip: import.meta.env.MODE !== "android",
         logger: ({ status, progress }) => {
             if (status === "recognizing text" && !signal.aborted)
                 report("Reading receipt · " + Math.round(progress * 100) + "%");

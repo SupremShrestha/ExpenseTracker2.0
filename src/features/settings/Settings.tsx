@@ -1,3 +1,5 @@
+import { android } from "../../mobile/android";
+import Widgets from "../../mobile/Widgets";
 import PrivacySettings from "../privacy/PrivacySettings";
 import { NotificationSettings } from "../notifications/Notifications";
 import Nepal from "./Nepal";
@@ -35,6 +37,7 @@ export default function Settings({
             </section>
 
             <PrivacySettings />
+            {android && <Widgets />}
             <Categories />
             <NotificationSettings />
             <Nepal />

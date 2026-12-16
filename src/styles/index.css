@@ -535,3 +535,9 @@ small + .check-line { margin-top: 12px }
 }
 .calendar-export { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px }
 .calendar-export small { display: block; margin-top: 4px }
+
+.khata-update { display: grid; gap: 12px; margin-bottom: 20px }
+.khata-update h3 { margin: 0 }
+.khata-update [role="status"]:empty { display: none }
+.update-notes { white-space: pre-line; overflow-wrap: anywhere; max-height: 9em; overflow: auto }
+.update-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px }
