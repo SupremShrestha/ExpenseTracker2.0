@@ -1,60 +1,82 @@
 name: Android release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+
+# Preserve individual pushes and let each run see the previous release tag.
+concurrency:
+  group: khata-android-release
+  queue: max
 
 permissions:
   contents: read
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   build:
-    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v') }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - name: Choose the next Android version
+        id: version
+        run: |
+          tag=$(node --experimental-strip-types scripts/next-android-tag.mjs)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - run: npm ci
-      - run: npm run check
       - name: Test Android and build unsigned release
+        if: steps.version.outputs.tag != ''
         env:
-          KHATA_TAG: ${{ github.event.release.tag_name }}
+          KHATA_TAG: ${{ steps.version.outputs.tag }}
           VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: npm run android:apk -- --unsigned
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.version.outputs.tag != ''
         with:
+          overwrite: true
           name: unsigned-apk
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
 
   sign:
-    needs: build
+    needs: [checks, build]
+    if: needs.build.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unsigned-apk
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - run: sdkmanager "build-tools;35.0.0"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'build-tools;35.0.0'
       - name: Sign and verify the Khata certificate
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -72,8 +94,14 @@ jobs:
             --key-pass env:PASSWORD --out Khata.apk app-release-unsigned.apk
           "$tools/apksigner" verify --print-certs Khata.apk | grep -Fx \
             'Signer #1 certificate SHA-256 digest: 543e50f4e1267c3ad6c0c416d183906a234be95d0cab3ae87346028592abfa81'
-      - name: Attach APK to this release
+      - name: Publish the verified APK for this push
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" Khata.apk --repo "$GITHUB_REPOSITORY"
+          TAG: ${{ needs.build.outputs.tag }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          notes=${MESSAGE%%$'\n'*}
+          gh release create "$TAG" Khata.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest --title "Khata $TAG" \
+            --notes "${notes:-Khata $TAG}"

@@ -427,11 +427,15 @@ gh secret set ANDROID_KEYSTORE_PASSWORD --repo SupremShrestha/ExpenseTracker2.0 
 
 #### Ship an update
 
-Push the changes including `.github/workflows/android-release.yml` and the Android project. [Publish a new stable release](https://github.com/SupremShrestha/ExpenseTracker2.0/releases/new) from the tested commit. Pick a higher tag, starting with `v1.1.1`, mark it as latest and write short notes for the in-app notice. Use `vMAJOR.MINOR.PATCH` with a positive major version, no leading zeros and up to three digits per field. The [Android version code](https://developer.android.com/studio/publish/versioning) is 30,000,000 + major × 1,000,000 + minor × 1,000 + patch.
+Push to `main` or merge a pull request into it. Each push triggers [Android release](https://github.com/SupremShrestha/ExpenseTracker2.0/actions/workflows/android-release.yml). The first line of the last commit message becomes the public release notes shown on phones. Pull requests run the checks without publishing.
 
-The **Android release** workflow runs checks, builds an unsigned APK and hands it to a separate signing job. After verifying the signature, that job attaches `Khata.apk` to the release. A plain push, draft or prerelease does not distribute an update. Until the APK is attached, the app shows that the build is pending.
+1. GitHub [queues pushes](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) so each run can see tags created by earlier runs. The workflow takes the highest stable Android version tag and advances it by one, including when the previous tag has no APK. For example, `v1.1.1` becomes `v1.1.2` and `v1.1.999` becomes `v1.2.0`. Rerunning an already released commit skips publication.
+2. The workflow runs the web and browser checks alongside the Android tests and unsigned build. Both Android jobs use [setup-android](https://github.com/android-actions/setup-android) to install the required SDK packages. Only the signing job receives the keystore and password, after both sets of checks pass.
+3. The signing job verifies the APK signature and certificate fingerprint. [GitHub CLI](https://cli.github.com/manual/gh_release_create) uploads `Khata.apk` to a draft for the exact pushed commit before publishing it as the latest release. Check [Releases](https://github.com/SupremShrestha/ExpenseTracker2.0/releases) for the attached APK, then use **Settings → About Khata → Check for updates** on the phone.
 
-To keep signing local or use [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), disable the Android release workflow, build with `KHATA_TAG=v1.1.1 npm run android:apk` using the matching tag and original signing key, then attach `android/Khata.apk` to the draft before publishing it. The in-app checker works with either publishing method.
+If a check fails, open the failed step in Actions. Retry a temporary failure with **Re-run failed jobs**, or push a fix to `main`. Re-running a workflow from an older commit uses its original configuration. There is no need to create a tag or release manually.
+
+To keep signing local, disable the Android release workflow before pushing. Build the next version with the original key, for example `KHATA_TAG=v1.1.2 npm run android:apk`. Attach `android/Khata.apk` to a draft for the matching tag before publishing it as latest.
 
 ## Testing changes
 

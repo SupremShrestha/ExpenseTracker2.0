@@ -37,7 +37,9 @@ test("history preserves prior values and recycle bin restores across reloads", a
     await expect(sheet.getByRole("article")).toHaveCount(2);
     page.once("dialog", d => d.accept());
     await save("Delete");
-    await expect(totals).toContainText("0.00");
+    // Income is already zero. Wait for the deletion to commit before reloading.
+    await expect(button("Undo")).toBeVisible();
+    await expect(totals).not.toContainText("525.25");
     await page.reload();
     await button("Recycle bin").click();
     const bin = page.getByRole("region", { name: "Deleted transactions" });
