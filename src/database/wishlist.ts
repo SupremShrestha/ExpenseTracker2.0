@@ -1,5 +1,6 @@
 import { recordChange, nextTime } from "./history.ts";
 import type { AccountDb, Wish } from "./schema";
+import type { DateRange } from "./queries";
 import { fromCents, MAX_CENTS } from "../domain/money.ts";
 import { isDate, isTimestamp } from "../utils/validation.ts";
 
@@ -47,9 +48,9 @@ export function validWish(w: Wish) {
 
 // A purchase is the expense itself. Its stable ID also prevents duplicate rows
 // when a purchase is recorded offline on two devices and later synchronized.
-export async function readWishlist(db: AccountDb, month?: string) {
+export async function readWishlist(db: AccountDb, range?: DateRange) {
     return db.transaction("r", db.wishlist, db.expenses, async () => {
-        const list = month ? db.wishlist.where("target_on").between(month + "-01", month + "-31", true, true)
+        const list = range ? db.wishlist.where("target_on").between(range.start, range.end, true, true)
             : db.wishlist.toCollection();
         const items = await list.and(w => !w.deleted_at).sortBy("position");
         const payments = await db.expenses.bulkGet(items.map(w => w.id));

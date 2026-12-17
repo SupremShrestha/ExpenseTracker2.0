@@ -56,10 +56,14 @@ export async function readStatement(db: AccountDb, range: DateRange) {
 export async function readSchedule(db: AccountDb, month: string, today: string) {
     if (month < today.slice(0, 7)) return [];
     const start = month === today.slice(0, 7) ? today : month + "-01";
-    const [debts, wishes] = await Promise.all([readDebts(db), readWishlist(db, month)]);
-    const cash = await readScheduledCash(db, { start, end: dueDate(month, 31) }, debts);
+    return readScheduleRange(db, { start, end: dueDate(month, 31) });
+}
+
+export async function readScheduleRange(db: AccountDb, { start, end }: DateRange) {
+    const [debts, wishes] = await Promise.all([readDebts(db), readWishlist(db, { start, end })]);
+    const cash = await readScheduledCash(db, { start, end }, debts);
     const targets = wishes.flatMap(({ item, payment }) => {
-        if (payment || !item.target_on || item.target_on < today) return [];
+        if (payment || !item.target_on) return [];
         return [{
             id: "wish:" + item.id, date: item.target_on, kind: "expense" as const, source: "wishlist" as const,
             note: item.name, category: "Wishlist target", amountCents: item.price_cents, wallet: "",

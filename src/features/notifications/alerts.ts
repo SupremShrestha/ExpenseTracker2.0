@@ -1,7 +1,8 @@
 import { currentLimit } from "../../database/budgets.ts";
 import type { AccountDb } from "../../database/schema";
 import { readCategories, readExpenses } from "../../database/queries.ts";
-import { readSchedule } from "../../database/statements.ts";
+import { readScheduleRange } from "../../database/statements.ts";
+import { addDays } from "../../utils/dates.ts";
 import { toCents } from "../../domain/money.ts";
 import { spendingByCategory } from "../../domain/transactions.ts";
 
@@ -36,20 +37,35 @@ export async function readAlerts(db: AccountDb, today: string) {
         });
     }
 
-    // Include renewals across month and year boundaries, without DST offsets.
-    const until = new Date(Date.parse(today + "T00:00:00Z") + 3 * 86400000).toISOString().slice(0, 10);
-    for (const key of new Set([month, until.slice(0, 7)])) {
-        for (const row of await readSchedule(db, key, today)) {
-            if (row.date > until) continue;
-            alerts.push({
-                id: `due:${row.date}:${row.id}`, title: row.note || row.category, amount: row.amountCents,
-                due: row.date, label: row.source === "recurring"
-                    ? row.kind === "income" ? "Expected income" : "Recurring expense"
-                    : row.category,
-            });
-        }
+    for (const row of await readScheduleRange(db, { start: today, end: addDays(today, 3) })) {
+        alerts.push({
+            id: `due:${row.date}:${row.id}`, title: row.note || row.category, amount: row.amountCents,
+            due: row.date, label: row.source === "recurring"
+                ? row.kind === "income" ? "Expected income" : "Recurring expense"
+                : row.category,
+        });
     }
     return alerts;
+}
+
+export const REMINDER_TIME = "reminder-time";
+export const DEFAULT_TIME = "09:00";
+
+// A single range query covers annual subscriptions as well as short months.
+// Only calendar dates leave IndexedDB. Multiple items on one date share an alert.
+export async function reminderPlan(db: AccountDb, today: string) {
+    if ((await db.meta.get("device-alerts"))?.value !== "on") return null;
+    const [rows, dismissed, time] = await Promise.all([
+        readScheduleRange(db, { start: today, end: addDays(today, 366) }),
+        db.meta.where("key").startsWith("seen:due:").primaryKeys(),
+        db.meta.get(REMINDER_TIME),
+    ]);
+    const seen = new Set(dismissed);
+    const dates = new Set<string>();
+    for (const row of rows) {
+        if (!seen.has(`seen:due:${row.date}:${row.id}`)) dates.add(row.date);
+    }
+    return { dates: [...dates], time: time?.value ?? DEFAULT_TIME };
 }
 
 export async function unreadAlerts(db: AccountDb, today: string) {

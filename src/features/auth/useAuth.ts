@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../services/supabase';
+import { android, KhataAlerts } from "../../mobile/android";
 
 const CACHE_KEY = 'last-user-id';
 
@@ -24,6 +25,11 @@ export function useAuth() {
 
         const { data } = supabase.auth.onAuthStateChange((event, s) => {
             // INITIAL_SESSION also covers a cold start with no saved session.
+            const switched = s && s.user.id !== localStorage.getItem(CACHE_KEY);
+            const signedOut = event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !s && navigator.onLine);
+            if (android && (switched || signedOut)) {
+                void KhataAlerts.cancelReminders().catch(() => console.warn("Could not cancel reminders."));
+            }
             setSession(s);
             setLoading(false);
             if (event === 'PASSWORD_RECOVERY') setRecovering(true);

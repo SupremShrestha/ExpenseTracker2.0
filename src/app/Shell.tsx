@@ -6,7 +6,7 @@ import Notifications from "../features/notifications/Notifications";
 import { region, subscribeRegion } from "../utils/region";
 import { Brand } from "../components/brand/Brand";
 import LazySection from "../components/ui/LazySection";
-import { lazy, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { lazy, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { today } from "../utils/dates.ts";
 import { useUndoDelete } from "../features/transactions/useUndoDelete";
 import { useRoute, type Route } from "./useRoute";
@@ -156,7 +156,10 @@ export default function Shell({
                 <div className="topbar-inner">
                     <button className="home-link" onClick={() => go("home")} aria-label="Khata home"><Brand /></button>
                     <nav className="tabbar" aria-label="Main">
-                        <div className="tabbar-inner">
+                        <div className="tabbar-inner" style={{
+                            "--tab-index": TABS.findIndex(t => t.route === route),
+                            "--tab-count": TABS.length,
+                        } as CSSProperties}>
                             {TABS.map((t) => (
                                 <button
                                     key={t.route}

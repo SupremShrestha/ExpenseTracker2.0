@@ -4,6 +4,15 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 export const android = Capacitor.getPlatform() === "android";
 export const authRedirect = android ? "app.khata.ledger://auth/callback" : window.location.origin;
 
+export const KhataAlerts = registerPlugin<{
+    status(): Promise<{ permission: NotificationPermission }>;
+    request(): Promise<{ permission: NotificationPermission }>;
+    openSettings(): Promise<void>;
+    show(options: { test: boolean }): Promise<void>;
+    schedule(options: { dates: string[]; time: string }): Promise<void>;
+    cancelReminders(): Promise<void>;
+}>("KhataAlerts");
+
 export type WidgetKind = "quick" | "budget" | "today" | "week" | "month" | "balance";
 export type Snapshot = {
     date: string; balance: string;

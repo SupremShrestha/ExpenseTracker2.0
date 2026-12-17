@@ -86,6 +86,27 @@ test("navigation fits the viewport and the theme survives a reload", async ({ pa
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
+test("reduced motion keeps the selected tab aligned and opens sheets without animation", async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/tests/browser/");
+    await page.getByRole("button", { name: "Activity", exact: true }).click();
+    const tab = page.getByRole("button", { name: "Activity", exact: true });
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    if (isMobile) {
+        const offset = await tab.evaluate(el => {
+            const bar = el.parentElement!;
+            const pill = getComputedStyle(bar, "::before");
+            const x = new DOMMatrix(pill.transform).m41 + bar.getBoundingClientRect().left;
+            return { distance: Math.abs(el.getBoundingClientRect().left - x), duration: pill.transitionDuration };
+        });
+        expect(offset.distance).toBeLessThan(1);
+        expect(offset.duration).toBe("0s");
+    }
+    await page.getByRole("button", { name: "Add expense" }).click();
+    await expect(page.locator(".sheet")).toHaveCSS("animation-name", "none");
+    await expect(page.getByRole("dialog")).toBeVisible();
+});
+
 test("mixed transactions reconcile across Activity, Home and Insights", async ({ page }) => {
     await page.goto("/tests/browser/#/activity");
     const sheet = page.getByRole("dialog");

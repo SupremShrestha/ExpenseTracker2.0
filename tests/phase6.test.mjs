@@ -2,13 +2,15 @@ import "fake-indexeddb/auto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openAccountDb } from "../src/database/schema.ts";
-import { addCategory, addExpense, updateCategory } from "../src/database/writes.ts";
+import { addCategory, addExpense, addRecurring, updateCategory } from "../src/database/writes.ts";
+import { saveDebt, settleDebt } from "../src/database/debts.ts";
+import { saveWish, removeWish } from "../src/database/wishlist.ts";
 import { readSchedule, readStatement } from "../src/database/statements.ts";
 import { annualCost, deleteSubscription, nextRenewal, saveSubscription } from "../src/database/subscriptions.ts";
 import { deleteWallet, saveWallet } from "../src/database/wallets.ts";
 import { exportJson, importJson } from "../src/services/backup/json.ts";
 import { renewalCalendar } from "../src/services/renewalCalendar.ts";
-import { markRead, unreadAlerts, claimNotifications } from "../src/features/notifications/alerts.ts";
+import { markRead, unreadAlerts, claimNotifications, reminderPlan } from "../src/features/notifications/alerts.ts";
 import { bikramDate } from "../src/utils/region.ts";
 import { parseEntry, suggestCategory } from "../src/features/transactions/entry.ts";
 
@@ -88,6 +90,34 @@ test("renewal notifications cross years, require opt-in and are claimed only onc
     await markRead(db, alerts);
     assert.equal((await unreadAlerts(db, "2027-01-02")).length, 0);
     assert.equal((await unreadAlerts(db, "2027-01-30")).length, 1);
+});
+
+test("Android schedules private dates for one year and removes paid, dismissed and paused items", async t => {
+    const db = await open(t);
+    const today = "2025-12-30";
+    const schedule = () => reminderPlan(db, today);
+    const annual = { ...plan, first_due: "2026-01-02", interval_months: 12 };
+    const sub = await saveSubscription(db, annual);
+    const debt = await saveDebt(db, { kind: "borrowed", person: "Private", note: "", amount_cents: 2000,
+        recorded_on: today, due_on: "2026-01-02", wallet_id: null, category_id: null, parent_id: null, shares: "[]" });
+    const wish = await saveWish(db, { name: "Bicycle", price_cents: 9999, saved_cents: 0, priority: "Want",
+        target_on: "2026-10-03", wallet_id: null, link: "", note: "", photo: "", cooling: false });
+    await addRecurring(db, { kind: "expense", day_of_month: 31, starts_on: "2026-11-01",
+        amount: 100, note: "Rent", category_id: null });
+    assert.equal(await schedule(), null);
+    await db.meta.put({ key: "device-alerts", value: "on" });
+    assert.deepEqual(await schedule(), { dates: ["2026-01-02", "2026-10-03", "2026-11-30", "2026-12-31"], time: "09:00" });
+    const alerts = await unreadAlerts(db, today);
+    await markRead(db, alerts.filter(a => a.title === "Internet"));
+    assert.equal((await schedule()).dates[0], "2026-01-02"); // The debt is still due.
+    await settleDebt(db, debt, "Private", 2000, today, null);
+    await removeWish(db, wish);
+    await saveSubscription(db, { ...annual, first_due: "2026-05-01" }, sub);
+    assert.equal((await schedule()).dates[0], "2026-05-01");
+    await saveSubscription(db, { ...annual, first_due: "2026-05-01", paused: true }, sub);
+    assert.deepEqual((await schedule()).dates, ["2026-11-30", "2026-12-31"]);
+    await db.meta.put({ key: "device-alerts", value: "off" });
+    assert.equal(await schedule(), null);
 });
 
 test("renewal calendar escapes service names and writes clamped dates with reminders", () => {

@@ -9,6 +9,84 @@ declare global {
     }
 }
 
+test("Android alerts work without web notifications and recover after permission changes", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-04-14T09:00:00Z"));
+    await page.addInitScript(() => {
+        Object.defineProperty(window, "Notification", { value: undefined });
+        Object.assign(window, {
+            androidBridge: {},
+            Capacitor: {
+                PluginHeaders: [
+                    { name: "KhataAlerts", methods: ["status", "request", "show", "openSettings", "schedule", "cancelReminders"]
+                        .map(name => ({ name, rtype: "promise" })) },
+                    { name: "Khata", methods: [{ name: "updateBudget", rtype: "promise" }] },
+                    { name: "App", methods: [{ name: "addListener", rtype: "callback" }] },
+                ],
+                nativeCallback: () => "mock",
+                nativePromise: async (plugin: string, method: string, params: { test: boolean }) => {
+                    if (plugin !== "KhataAlerts") return;
+                    if (method === "request") sessionStorage.setItem("permission", "granted");
+                    if (method === "schedule") sessionStorage.setItem("schedule", JSON.stringify(params));
+                    if (method === "cancelReminders") sessionStorage.removeItem("schedule");
+                    if (method === "show") sessionStorage.setItem(params.test ? "test" : "alert", JSON.stringify(params));
+                    if (method === "openSettings") sessionStorage.setItem("opened", "yes");
+                    return { permission: sessionStorage.getItem("permission") ?? "default" };
+                },
+            },
+        });
+    });
+    const toggle = page.getByLabel("Device notifications");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const setting = (key: string) => page.evaluate(k => sessionStorage.getItem(k), key);
+    const resume = (state: string) => page.evaluate(value => {
+        sessionStorage.setItem("permission", value);
+        document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+    await page.goto("/tests/browser/#/settings");
+    await expect(toggle).toBeEnabled();
+    expect(await setting("permission")).toBeNull();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect.poll(() => setting("schedule")).toBe('{"dates":[],"time":"09:00"}');
+    await page.getByLabel("Reminder time").fill("18:15");
+    await expect.poll(() => setting("schedule")).toBe('{"dates":[],"time":"18:15"}');
+    await page.reload();
+    await expect(toggle).toBeChecked();
+    await expect(page.getByLabel("Reminder time")).toHaveValue("18:15");
+    await button("Send test notification").click();
+    await expect(page.getByText("Test sent")).toBeVisible();
+    expect(await setting("test")).toBe('{"test":true}');
+    await resume("denied");
+    await expect(toggle).not.toBeChecked();
+    await button("Open notification settings").click();
+    expect(await setting("opened")).toBe("yes");
+    await resume("granted");
+    await expect(toggle).toBeChecked();
+    await button("Plan").click();
+    await button("Subscriptions").click();
+    await button("+ Subscription").click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByLabel("Service").fill("Private name");
+    await sheet.getByLabel("Price per bill").fill("250");
+    await sheet.getByLabel("Billing cycle").selectOption("12");
+    await sheet.getByLabel("First renewal").fill("2026-04-16");
+    await button("Add subscription").click();
+    await expect.poll(() => setting("schedule")).toBe('{"dates":["2026-04-16"],"time":"18:15"}');
+    await button("Edit subscription Private name").click();
+    await sheet.getByLabel("First renewal").fill("2026-04-17");
+    await button("Save changes").click();
+    await expect.poll(() => setting("schedule")).toBe('{"dates":["2026-04-17"],"time":"18:15"}');
+    expect(await setting("alert")).toBeNull();
+    await button("Notifications, 1 unread").click();
+    await button("Dismiss Private name").click();
+    await expect.poll(() => setting("schedule")).toBe('{"dates":[],"time":"18:15"}');
+    await button("Done").click();
+    await button("Settings").click();
+    await toggle.click();
+    await expect(button("Send test notification")).toHaveCount(0);
+    await expect.poll(() => setting("schedule")).toBeNull();
+});
+
 test("Android widget bridge opens entries and budget, and only shares opted-in totals", async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-16T09:00:00Z"));
     await page.addInitScript(() => {
@@ -19,6 +97,7 @@ test("Android widget bridge opens entries and budget, and only shares opted-in t
             Capacitor: {
                 PluginHeaders: [
                     { name: "Khata", methods: ["pin", "updateBudget"].map(name => ({ name, rtype: "promise" })) },
+                    { name: "KhataAlerts", methods: ["status", "cancelReminders"].map(name => ({ name, rtype: "promise" })) },
                     { name: "App", methods: [{ name: "addListener", rtype: "callback" }] },
                 ],
                 nativePromise: async (_plugin: string, method: string, params: Record<string, string>) => {
@@ -139,6 +218,7 @@ test("Android offers verified releases on launch and supports manual checks and 
                 PluginHeaders: [
                     { name: "App", methods: [...methods("getInfo"), { name: "addListener", rtype: "callback" }] },
                     { name: "Khata", methods: methods("updateBudget") },
+                    { name: "KhataAlerts", methods: methods("status", "cancelReminders") },
                     { name: "Updater", methods: methods("download", "install") },
                 ],
                 nativeCallback: () => "mock",

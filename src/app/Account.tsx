@@ -5,6 +5,8 @@ import { startSync } from "../services/sync/sync";
 import { openAccountDb, type AccountDb } from "../database/schema";
 import { DbContext } from "../hooks/useDb";
 import Shell from "./Shell";
+import { android } from "../mobile/android";
+import ReminderSync from "../mobile/ReminderSync";
 
 export default function Account({ userId, email, authenticated }: {
     userId: string;
@@ -43,6 +45,7 @@ export default function Account({ userId, email, authenticated }: {
     const signOut = () => supabase.auth.signOut();
     return (
         <DbContext.Provider value={db}>
+            {android && <ReminderSync />}
             <PrivacyGate signOut={signOut}>
                 <Shell email={email} onSignOut={signOut} />
             </PrivacyGate>
