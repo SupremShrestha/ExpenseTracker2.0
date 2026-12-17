@@ -389,8 +389,8 @@ The sign-in screen loads first. Account data and navigation load once the app id
 
 Open **Settings → Home screen widgets** in the APK. Tap **Pin Quick Add** or **Pin Budget**. If the launcher requires manual placement, long-press a blank part of the home screen, open **Widgets** and find Khata.
 
-- **Quick Add** opens an expense or income draft. Review it and tap Save. If app lock is active, unlock Khata first. An open draft takes priority over another widget tap.
-- **Budget** opens the current month in Insights. By default it hides amounts. Enable **Show amounts on the home screen** to display monthly spending through today and the daily allowance when a budget exists. Anyone with access to the home screen can see these totals. Hiding amounts, enabling the PIN lock or signing out clears the displayed numbers.
+- **Quick Add** opens an expense or income draft. Tap the K to go directly to Activity. Review it and tap Save. If app lock is active, unlock Khata first. An open draft takes priority over another widget tap.
+- **Budget** opens the current month in Insights. By default it hides amounts. Enable **Show amounts on the home screen** to display monthly spending through today. With a budget, the dial shows the percentage used and the widget shows your daily allowance and the amount left or over budget. Without a budget, you can compare today’s spending with the month so far. Anyone with access to the home screen can see these totals. Hiding amounts, enabling the PIN lock or signing out clears the displayed numbers.
 - The budget widget shows a dated snapshot from the Android app. Open Khata to refresh after changes on another device. Its periodic refresh hides outdated totals. The widget never signs in or fetches data on its own.
 
 Android uses the system document picker for saving backups, statements and calendar files. Device verification and web notification support depend on the WebView. PIN lock and in-app alerts are available separately.

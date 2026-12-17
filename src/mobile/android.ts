@@ -3,7 +3,10 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 export const android = Capacitor.getPlatform() === "android";
 export const authRedirect = android ? "app.khata.ledger://auth/callback" : window.location.origin;
 
-export type Snapshot = { date: string; spent: string; allowance?: string };
+export type Snapshot = { date: string; spent: string } & (
+    | { todaySpent: string }
+    | { allowance: string; remaining: string; over: boolean; percent: number }
+);
 export const Khata = registerPlugin<{
     updateBudget(snapshot: Snapshot | Record<string, never>): Promise<void>;
     pin(options: { kind: "quick" | "budget" }): Promise<{ requested: boolean }>;

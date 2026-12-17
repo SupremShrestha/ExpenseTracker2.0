@@ -22,6 +22,7 @@ public final class QuickWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.quick_widget);
+        views.setOnClickPendingIntent(R.id.activity_link, open(context, "activity"));
         views.setOnClickPendingIntent(R.id.expense, open(context, "add-expense"));
         views.setOnClickPendingIntent(R.id.income, open(context, "add-income"));
         manager.updateAppWidget(ids, views);

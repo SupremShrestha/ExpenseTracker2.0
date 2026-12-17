@@ -5,7 +5,11 @@
 }
 .history-tabs button { padding: 11px 0; color: var(--muted); border: 0; border-radius: 11px; background: none }
 .history-tabs button[aria-pressed=true] { background: var(--text); color: var(--surface) }
-.history-tabs button:hover { text-decoration: underline; text-underline-offset: 3px }
+.history-tabs button:focus-visible { outline-offset: 0 }
+.history-tabs button[aria-pressed=true]:focus-visible { outline-color: var(--surface); outline-offset: -4px }
+@media (hover: hover) {
+    .history-tabs button[aria-pressed=false]:hover { background: var(--surface); color: var(--text) }
+}
 .history { overflow-wrap: anywhere; container-type: inline-size }
 .history input { width: 100%; margin: 8px 0 2px }
 .history-item { border: 1px solid var(--border); background: var(--surface); border-radius: 18px; padding: 17px; margin: 14px 0 }

@@ -21,6 +21,7 @@
     font: 16px/1.5 "DM Sans", system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
 }
 :root[data-theme="light"] { color-scheme: light }
 :root[data-theme="dark"] { color-scheme: dark }
@@ -76,24 +77,24 @@ button {
     font-size: .9rem;
     transition: background .15s, color .15s, border-color .15s;
 }
-button:hover { background: var(--surface-2); border-color: var(--rule) }
-button:active { transform: translateY(1px) }
+@media (hover: hover) { button:hover { background: var(--surface-2); border-color: var(--rule) } }
+button:enabled:active { opacity: .76 }
 button:disabled { opacity: .6; cursor: default }
 button.primary, button.chip.on {
     color: var(--accent-text);
     background: var(--accent);
     border-color: var(--accent);
 }
-button.primary:hover, button.chip.on:hover { filter: brightness(.93) }
+@media (hover: hover) { button.primary:hover, button.chip.on:hover { filter: brightness(.93) } }
 button.link, button.ghost, button.home-link, .tab, .pill {
     border: 0;
     padding: 0;
     background: none;
 }
 button.link { color: var(--accent); font-weight: 650 }
-button.link:hover { text-decoration: underline; text-underline-offset: 3px }
+@media (hover: hover) { button.link:hover { text-decoration: underline; text-underline-offset: 3px } }
 button.ghost { color: var(--muted) }
-button.ghost:hover { color: var(--text) }
+@media (hover: hover) { button.ghost:hover { color: var(--text) } }
 button.active { color: var(--accent); border-color: var(--accent) }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 input:focus, select:focus { outline: 2px solid var(--text); outline-offset: -1px }
@@ -166,7 +167,7 @@ details[open] > summary::after { content: "−" }
 .tabbar-inner, .tab, .pill, .new-entry { display: flex; align-items: center }
 .tabbar-inner { gap: 4px }
 .tab { gap: 7px; height: 41px; color: var(--muted); padding: 0 clamp(12px,1.3vw,21px) }
-.tab:hover, .pill:hover { background: var(--surface-2); color: var(--text) }
+@media (hover: hover) { .tab:hover, .pill:hover { background: var(--surface-2); color: var(--text) } }
 button.home-link:hover { background: transparent }
 .tab.on { color: var(--surface); background: var(--text) }
 .tab svg { width: 18px; height: 18px }
@@ -225,7 +226,7 @@ button.home-link:hover { background: transparent }
 .statement .monthnav { justify-content: start; gap: 7px; margin-bottom: 20px }
 .statement .monthnav .label { order: -1; font-weight: 550; font-size: .96rem; margin-right: 6px }
 .statement .monthnav button { width: 30px; height: 30px; background: #ffffff0c; border-color: #ffffff30; font-size: 1.17rem }
-.statement .monthnav button:hover { background: #ffffff30 }
+@media (hover: hover) { .statement .monthnav button:hover { background: #ffffff30 } }
 .statement .eyebrow { font-size: .86rem; letter-spacing: -.01em; text-transform: none; font-weight: 500 }
 .spent { font-size: clamp(2.25rem, 12cqi, 4.2rem); line-height: 1.15; font-weight: 600; margin: 1px 0 23px; letter-spacing: -.06em; overflow-wrap: anywhere }
 .figures { display: grid; grid-template-columns: 1fr 1fr .81fr; gap: 12px; border-top: 1px solid var(--border); margin-top: auto; padding-top: 18px }
@@ -233,7 +234,7 @@ button.home-link:hover { background: transparent }
 .figures strong { display: block; font-size: clamp(1rem, 4.3cqi, 1.38rem); font-weight: 580; letter-spacing: -.035em; overflow-wrap: anywhere; margin-top: 2px }
 .income-tools { position: relative; flex-wrap: wrap; margin-top: 21px }
 .add-income { background: #fff; color: #111; border: 0; font-size: .84rem; padding: 9px 16px }
-.add-income:hover { background: #dedede }
+@media (hover: hover) { .add-income:hover { background: #dedede } }
 .income-entries { padding: 0; margin: 0; border: 0; background: none; font-size: .85rem }
 .income-entries summary { gap: 7px; font-weight: 500 }
 .income-entries .rows { position: absolute; z-index: 2; inset: calc(100% + 6px) 0 auto; background: var(--surface); border: 1px solid var(--border); padding: 0 15px; max-height: 230px; overflow: auto; border-radius: 16px; box-shadow: 0 10px 24px #0002 }
@@ -274,16 +275,15 @@ button.home-link:hover { background: transparent }
 
 /* Transactions */
 .entry-actions { display: flex; gap: 6px }
-.activity-kinds { display: flex; margin-top: 18px; border-bottom: 1px solid var(--border) }
+.activity-kinds { display: flex; gap: 6px; margin-top: 18px }
 .activity-kinds button {
     flex: 1;
     border: 0;
-    border-radius: 0;
-    padding: 13px 0;
+    padding: 10px 0;
     background: transparent;
     color: var(--muted);
 }
-.activity-kinds button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px var(--text) }
+.activity-kinds button[aria-pressed="true"] { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--rule) }
 .activity-kinds button:hover { color: var(--text) }
 .activity-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 22px 0; gap: 8px }
 .activity-totals span { display: block; font-size: .8rem; color: var(--muted) }
@@ -411,7 +411,7 @@ button.home-link:hover { background: transparent }
 .wallets .entry-actions button { font-size: .84rem; padding: 9px 13px }
 .wallet-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 10px; margin-top: 16px }
 .wallet-list > * { display: grid; gap: 4px; padding: 12px 16px; border: 0; background: var(--surface-2); border-radius: 14px; text-align: left; overflow-wrap: anywhere }
-.wallet-list > button:hover { outline: 1px solid var(--rule) }
+@media (hover: hover) { .wallet-list > button:hover { outline: 1px solid var(--rule) } }
 .wallet-list span { font-size: .84rem; color: var(--muted); font-weight: 550 }
 .wallet-list strong { font-size: 1.24rem; letter-spacing: -.03em }
 .wallet-select { display: grid; gap: 5px; min-width: 0 }
@@ -451,7 +451,7 @@ button.home-link:hover { background: transparent }
     display: grid; place-items: center; height: clamp(44px, 6dvh, 55px); padding: 0;
     border: 0; border-radius: 12px; background: var(--surface-2);
     font-size: 1.42rem; font-weight: 580; touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent; user-select: none;
+    user-select: none;
 }
 .amount-pad button:active { background: var(--text); color: var(--surface) }
 .entry-sheet .sheet-actions { margin-top: 2px; position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 8px 0 8px var(--surface) }
@@ -460,7 +460,7 @@ button.home-link:hover { background: transparent }
 .transaction-line .row { flex: 1; min-width: 0 }
 .transaction-line .error { width: 100% }
 .row-delete { background: var(--text); color: var(--surface); border: 0; min-height: 44px; margin-left: 10px; border-radius: 12px }
-.row-delete:hover { background: var(--danger) }
+@media (hover: hover) { .row-delete:hover { background: var(--danger) } }
 .undo-notice {
     position: fixed; z-index: 35; bottom: 24px; left: 50%; transform: translateX(-50%);
     display: flex; gap: 12px; align-items: center; border-radius: 17px; background: var(--text);

@@ -21,7 +21,7 @@ import java.io.OutputStream;
 public final class KhataPlugin extends Plugin {
     @PluginMethod
     public void updateBudget(PluginCall call) {
-        BudgetWidget.publish(getContext(), call.getString("date"), call.getString("spent"), call.getString("allowance"));
+        BudgetWidget.publish(getContext(), call.getData());
         call.resolve();
     }
 

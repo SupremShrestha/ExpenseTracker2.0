@@ -7,7 +7,7 @@ export function startAndroid() {
     // BridgeActivity dispatches the initial intent and later taps to appUrlOpen.
     // The plugin retains the first event until this listener is attached.
     void App.addListener("appUrlOpen", async ({ url }) => {
-        const action = /^app\.khata\.ledger:\/\/widget\/(budget|add-income|add-expense)$/.exec(url)?.[1];
+        const action = /^app\.khata\.ledger:\/\/widget\/(activity|budget|add-income|add-expense)$/.exec(url)?.[1];
         if (action) {
             if (!document.querySelector("dialog[open]")) location.hash = "/" + action;
             return;

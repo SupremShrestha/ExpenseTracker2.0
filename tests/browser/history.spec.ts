@@ -58,3 +58,23 @@ test("history preserves prior values and recycle bin restores across reloads", a
     await expect(totals).toContainText("525.25");
     await expect(page.getByRole("button", { name: /Lunch/ })).toHaveCount(1);
 });
+
+test("Activity tabs keep touch feedback rounded and keyboard focus visible", async ({ page }, info) => {
+    await page.goto("/tests/browser/#/activity");
+    const tabs = page.getByRole("group", { name: "Activity view" });
+    for (const name of ["History", "Recycle bin", "Transactions"]) {
+        const tab = tabs.getByRole("button", { name });
+        if (info.project.name === "phone") await tab.tap();
+        else await tab.click();
+        await expect(tab).toHaveAttribute("aria-pressed", "true");
+        await expect(tab).toHaveCSS("text-decoration-line", "none");
+        await expect(tab).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)");
+        await expect(tab).toHaveCSS("outline-style", "none");
+    }
+    await page.screenshot({ path: info.outputPath("activity-tap.png"), animations: "disabled" });
+    await page.keyboard.press("Tab");
+    const history = tabs.getByRole("button", { name: "History" });
+    await expect(history).toBeFocused();
+    await expect(history).toHaveCSS("outline-style", "solid");
+    await page.screenshot({ path: info.outputPath("activity-keyboard.png"), animations: "disabled" });
+});

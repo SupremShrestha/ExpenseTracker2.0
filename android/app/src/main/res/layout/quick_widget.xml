@@ -2,12 +2,24 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/widget_panel" android:orientation="horizontal"
     android:gravity="center_vertical" android:padding="5dp">
-    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/khata_mark"
-        android:contentDescription="@string/app_name" />
-    <TextView android:id="@+id/expense" android:layout_width="0dp" android:layout_height="match_parent"
-        android:layout_weight="1" android:gravity="center" android:textSize="14sp" android:textStyle="bold"
-        android:background="@drawable/widget_button" android:textColor="#101010" android:text="@string/add_expense" />
-    <TextView android:id="@+id/income" android:layout_width="0dp" android:layout_height="match_parent"
-        android:layout_weight="1" android:gravity="center" android:textSize="14sp" android:textStyle="bold"
-        android:textColor="#FFFFFF" android:text="@string/add_income" />
+    <ImageView android:id="@+id/activity_link" android:layout_width="40dp" android:layout_height="40dp"
+        android:layout_marginEnd="3dp" android:src="@drawable/khata_mark"
+        android:background="@drawable/widget_brand_press" android:contentDescription="@string/open_activity" />
+    <LinearLayout android:id="@+id/expense" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:gravity="center" android:orientation="horizontal"
+        android:background="@drawable/widget_button" android:contentDescription="@string/new_expense">
+        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/widget_out" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="4dp" android:textSize="13sp" android:textStyle="bold"
+            android:maxLines="1" android:textColor="#101010" android:text="@string/add_expense" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/income" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:gravity="center" android:orientation="horizontal"
+        android:layout_marginStart="5dp" android:background="@drawable/widget_secondary"
+        android:contentDescription="@string/new_income">
+        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/widget_in" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="4dp" android:textSize="13sp" android:textStyle="bold"
+            android:maxLines="1" android:textColor="#FFFFFF" android:text="@string/add_income" />
+    </LinearLayout>
 </LinearLayout>

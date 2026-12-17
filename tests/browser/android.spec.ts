@@ -40,13 +40,15 @@ test("Android widget bridge opens entries and budget, and only shares opted-in t
     await expect.poll(snapshot).toEqual({});
     await page.getByLabel("Show amounts on the home screen").click();
     await expect(page.getByLabel("Show amounts on the home screen")).toBeChecked();
-    await expect.poll(snapshot).toEqual({ date: "2026-12-16", spent: "0.00" });
+    await expect.poll(snapshot).toEqual({ date: "2026-12-16", spent: "0.00", todaySpent: "0.00" });
+    await tap("activity");
+    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
     await tap("add-expense");
     const sheet = page.getByRole("dialog");
     await sheet.getByLabel("Amount", { exact: true }).fill("50");
     await sheet.getByLabel("Note").fill("Private entry");
     await sheet.getByRole("button", { name: "Add expense" }).click();
-    await expect.poll(snapshot).toEqual({ date: "2026-12-16", spent: "50.00" });
+    await expect.poll(snapshot).toEqual({ date: "2026-12-16", spent: "50.00", todaySpent: "50.00" });
     await tap("add-income");
     await expect(page.getByRole("dialog", { name: "Add income" })).toBeVisible();
     await page.evaluate(() => window.androidBack());
@@ -55,12 +57,22 @@ test("Android widget bridge opens entries and budget, and only shares opted-in t
     await button("Set monthly budget").click();
     await sheet.getByLabel("Monthly limit").fill("210");
     await button("Save budget").click();
-    await expect.poll(snapshot).toEqual({ date: "2026-12-16", spent: "50.00", allowance: "10.00" });
+    await expect.poll(snapshot).toEqual({
+        date: "2026-12-16", spent: "50.00", allowance: "10.00", remaining: "160.00", over: false, percent: 23,
+    });
     await button("Hide amounts").click();
     await expect.poll(snapshot).toEqual({});
     await button("Show amounts").click();
     await expect.poll(snapshot).toMatchObject({ allowance: "10.00" });
+    await tap("add-expense");
+    await sheet.getByLabel("Amount", { exact: true }).fill("170");
+    await sheet.getByRole("button", { name: "Add expense" }).click();
+    await expect.poll(snapshot).toEqual({
+        date: "2026-12-16", spent: "220.00", allowance: "0.00", remaining: "10.00", over: true, percent: 100,
+    });
     await button("Settings").click();
+    await page.getByLabel("Nepali rupees (NPR)").check();
+    await expect.poll(snapshot).toMatchObject({ spent: "Rs 220.00", remaining: "Rs 10.00" });
     await button("Set up app lock").click();
     await page.getByLabel("New PIN").fill("173429");
     await page.getByLabel("Confirm PIN").fill("173429");
