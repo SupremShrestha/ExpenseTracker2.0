@@ -21,15 +21,31 @@ import java.io.OutputStream;
 public final class KhataPlugin extends Plugin {
     @PluginMethod
     public void updateBudget(PluginCall call) {
-        BudgetWidget.publish(getContext(), call.getData());
+        WidgetSnapshot.publish(getContext(), call.getData());
         call.resolve();
+    }
+
+    static Class<?> providerFor(String kind) {
+        switch (kind) {
+            case "quick": return QuickWidget.class;
+            case "budget": return BudgetWidget.class;
+            case "today": return SummaryWidget.Today.class;
+            case "week": return SummaryWidget.Week.class;
+            case "month": return SummaryWidget.Month.class;
+            case "balance": return SummaryWidget.Balance.class;
+            default: return null;
+        }
     }
 
     @PluginMethod
     public void pin(PluginCall call) {
         AppWidgetManager manager = AppWidgetManager.getInstance(getContext());
-        ComponentName provider = new ComponentName(getContext(),
-            "quick".equals(call.getString("kind")) ? QuickWidget.class : BudgetWidget.class);
+        Class<?> type = providerFor(call.getString("kind", ""));
+        if (type == null) {
+            call.reject("Unknown Khata widget.");
+            return;
+        }
+        ComponentName provider = new ComponentName(getContext(), type);
         boolean supported = Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported();
         JSObject result = new JSObject();
         result.put("requested", supported && manager.requestPinAppWidget(provider, null, null));

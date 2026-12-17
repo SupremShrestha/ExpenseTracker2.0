@@ -20,14 +20,14 @@ export default function Insights({
     month,
     setMonth,
     date,
-    openBudget,
+    target,
 }: {
-    openBudget?: boolean;
+    target?: "budget" | "week" | "month";
     date: string;
     month: string;
     setMonth: (m: string) => void;
 }) {
-    const [view, setView] = useState<typeof views[number]>(openBudget ? "Budget" : "Summary");
+    const [view, setView] = useState<typeof views[number]>(target === "budget" ? "Budget" : target ? "Reports" : "Summary");
     return (
         <>
             <div className="insight-tabs" role="group" aria-label="Insights view">
@@ -40,7 +40,7 @@ export default function Insights({
             {view === "Summary" && <Summary month={month} today={date} />}
             {view === "Calendar" && <Calendar key={month} month={month} today={date} />}
             {view === "Forecast" && <Forecast today={date} />}
-            {view === "Reports" && <Reports month={month} today={date} />}
+            {view === "Reports" && <Reports month={month} today={date} initialWeek={target === "week"} />}
         </>
     );
 }

@@ -20,4 +20,27 @@
     <string name="hidden_budget">Amounts hidden</string>
     <string name="refresh_budget">Open Khata to refresh</string>
     <string name="open_khata">Open Khata ↗</string>
+    <string name="today_widget">Khata · Today</string>
+    <string name="week_widget">Khata · This Week</string>
+    <string name="month_widget">Khata · This Month</string>
+    <string name="balance_widget">Khata · Total Balance</string>
+    <string name="today_description">Daily net, income and expenses. Tap either total to add an entry.</string>
+    <string name="week_description">Weekly net, income, expenses and daily spending bars.</string>
+    <string name="month_description">Monthly net, income, expenses and share of income spent.</string>
+    <string name="balance_description">Current wallet balance and this month’s income and expenses.</string>
+    <string name="week_title">Net this week</string>
+    <string name="today_title">Net today</string>
+    <string name="widget_refresh">Tap to refresh</string>
+    <string name="month_title">Net this month</string>
+    <string name="balance_title">Total balance</string>
+    <string name="widget_expenses">Expenses</string>
+    <string name="widget_income">Income</string>
+    <string name="month_expenses">%s expenses</string>
+    <string name="month_income">%s income</string>
+    <string name="spent_ratio">%s of income spent</string>
+    <string name="no_income">No income</string>
+    <plurals name="expense_count">
+        <item quantity="one">%d expense</item>
+        <item quantity="other">%d expenses</item>
+    </plurals>
 </resources>

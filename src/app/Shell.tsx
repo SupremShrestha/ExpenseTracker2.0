@@ -112,8 +112,8 @@ export default function Shell({
         };
     }, []);
     const [month, setMonth] = useState(() => today().slice(0, 7)); // 'YYYY-MM'
-    const [budgetVisit, setBudgetVisit] = useState(0);
-    const [focusBudget, setFocusBudget] = useState(false);
+    const [insightVisit, setInsightVisit] = useState(0);
+    const [insightTarget, setInsightTarget] = useState<"budget" | "week" | "month">();
     const [focusDebt, setFocusDebt] = useState<string>();
     const [sheet, setSheet] = useState<Editor | null>(null);
     const { remove, feedback } = useUndoDelete();
@@ -131,10 +131,10 @@ export default function Shell({
     useEffect(() => {
         function openShortcut() {
             const hash = window.location.hash;
-            if (hash === "#/budget") {
+            if (hash === "#/budget" || hash === "#/week" || hash === "#/month") {
                 setMonth(today().slice(0, 7));
-                setFocusBudget(true);
-                setBudgetVisit(n => n + 1);
+                setInsightTarget(hash === "#/budget" ? "budget" : hash === "#/week" ? "week" : "month");
+                setInsightVisit(n => n + 1);
                 window.location.replace("#/insights");
                 return;
             }
@@ -162,7 +162,7 @@ export default function Shell({
                                     key={t.route}
                                     aria-current={route === t.route ? "page" : undefined}
                                     className={`tab ${route === t.route ? "on" : ""}`}
-                                    onClick={() => { setFocusDebt(undefined); setFocusBudget(false); go(t.route); }}
+                                    onClick={() => { setFocusDebt(undefined); setInsightTarget(undefined); go(t.route); }}
                                 >
                                     <Icon route={t.route} />
                                     {t.label}
@@ -198,7 +198,7 @@ export default function Shell({
                         actions={actions}
                         onAddIncome={addIncome}
                         date={date}
-                        onBudget={() => { setFocusBudget(true); go("insights"); }}
+                        onBudget={() => { setInsightTarget("budget"); go("insights"); }}
                         onSeeAll={() => go("activity")}
                     />
                 )}
@@ -207,7 +207,7 @@ export default function Shell({
                         onAdd={(kind, walletId) => setSheet({ editing: null, kind, walletId })} />
                 )}
                 {route === "insights" && (
-                    <Insights key={budgetVisit} openBudget={focusBudget} date={date} month={month} setMonth={setMonth} />
+                    <Insights key={insightVisit} target={insightTarget} date={date} month={month} setMonth={setMonth} />
                 )}
                 {route === "plan" && <LazySection><Plan date={date} focusId={focusDebt} /></LazySection>}
                 {route === "settings" && (

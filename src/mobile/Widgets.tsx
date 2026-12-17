@@ -1,11 +1,14 @@
+import { widgetSpending } from "./widgetSpending";
+import { weekRange } from "../domain/period";
 import { region } from "../utils/region";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { readExpenses } from "../database/queries";
+import { readBalances } from "../database/wallets";
+import { readTransactions } from "../database/queries";
 import { readBudget } from "../database/budgets";
 import { useDb } from "../hooks/useDb";
 import { useAmounts, usePrivacy } from "../features/privacy/context";
-import { clearWidget, Khata, type Snapshot } from "./android";
+import { clearWidget, Khata, type Snapshot, type WidgetKind } from "./android";
 
 const SHOW = "show-android-widget-amounts";
 
@@ -26,22 +29,23 @@ export function WidgetSync({ date }: { date: string }) {
     const data = useLiveQuery(async (): Promise<Snapshot | null> => {
         if (!allowed) return null;
         const month = date.slice(0, 7);
-        const [row] = await readBudget(db, month, date);
-        if (row && row.allowance !== null) {
-            return {
-                date, spent: fmtCents(row.spent), allowance: fmtCents(row.allowance),
-                remaining: fmtCents(Math.abs(row.remaining)), over: row.remaining < 0,
-                // Leave the last segment open until the limit is actually reached.
-                percent: Math.min(100, Math.floor(row.spent / row.limit * 100)),
-            };
-        }
-        const entries = await readExpenses(db, { start: month + "-01", end: date });
-        let spent = 0, todaySpent = 0;
-        for (const entry of entries) {
-            spent += entry.amountCents;
-            if (entry.date === date) todaySpent += entry.amountCents;
-        }
-        return { date, spent: fmtCents(spent), todaySpent: fmtCents(todaySpent) };
+        const week = weekRange(date).start;
+        const start = week < month + "-01" ? week : month + "-01";
+        const [[row], entries, { balances }] = await Promise.all([
+            readBudget(db, month, date),
+            readTransactions(db, { start, end: date }),
+            readBalances(db, date),
+        ]);
+        const snapshot: Snapshot = {
+            date, ...widgetSpending(date, entries, fmtCents),
+            balance: fmtCents([...balances.values()].reduce((sum, value) => sum + value, 0)),
+        };
+        if (!row || row.allowance === null) return snapshot;
+        return {
+            ...snapshot, allowance: fmtCents(row.allowance),
+            remaining: fmtCents(Math.abs(row.remaining)), over: row.remaining < 0,
+            percent: Math.min(100, Math.floor(row.spent / row.limit * 100)),
+        };
     }, [db, date, allowed, fmtCents, region().rupees]);
     useEffect(() => clearWidget, []);
     useEffect(() => {
@@ -54,11 +58,20 @@ export function WidgetSync({ date }: { date: string }) {
     return null;
 }
 
+const choices: { kind: WidgetKind; name: string; description: string }[] = [
+    { kind: "quick", name: "Quick Add", description: "Add income or an expense. Tap the K for Activity." },
+    { kind: "budget", name: "Budget", description: "Daily allowance and monthly spending." },
+    { kind: "balance", name: "Total Balance", description: "All wallets, plus this month’s income and expenses." },
+    { kind: "today", name: "Today", description: "Net today, expenses and income. Tap an amount to add an entry." },
+    { kind: "week", name: "This Week", description: "Weekly net, spending by day and a shortcut to your report." },
+    { kind: "month", name: "This Month", description: "Monthly net and the share of income spent." },
+];
+
 export default function Widgets() {
     const db = useDb();
     const { enabled, blocked } = useWidgetAccess();
     const [message, setMessage] = useState("");
-    async function pin(kind: "quick" | "budget") {
+    async function pin(kind: WidgetKind) {
         setMessage("");
         try {
             if ((await Khata.pin({ kind })).requested) return;
@@ -68,11 +81,12 @@ export default function Widgets() {
     return (
         <section className="card">
             <h3>Home screen widgets</h3>
-            <p className="small muted">Tap the K on Quick Add to open Activity. Budget shows your daily allowance and how much is left. Without a budget, it shows today’s and this month’s spending.</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <button onClick={() => pin("quick")}>Pin Quick Add</button>
-                <button onClick={() => pin("budget")}>Pin Budget</button>
-            </div>
+            {choices.map(({ kind, name, description }) => (
+                <div key={kind} className="between widget-choice">
+                    <div><b>{name}</b><small>{description}</small></div>
+                    <button aria-label={"Pin " + name} onClick={() => pin(kind)}>+ Pin</button>
+                </div>
+            ))}
             {message && <p role="status">{message}</p>}
             <label className="check-line">
                 <input type="checkbox" checked={!!enabled} disabled={enabled === undefined || (blocked && !enabled)}
@@ -84,7 +98,7 @@ export default function Widgets() {
                 Show amounts on the home screen
             </label>
             <small>{blocked ? "App lock or privacy mode keeps widget amounts hidden." :
-                "Anyone who can see your home screen can read these amounts. Open Khata to refresh."}</small>
+                "Anyone who sees these widgets can read the amounts. Open Khata to refresh."}</small>
         </section>
     );
 }

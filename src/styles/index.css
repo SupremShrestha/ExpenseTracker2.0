@@ -541,3 +541,7 @@ small + .check-line { margin-top: 12px }
 .khata-update [role="status"]:empty { display: none }
 .update-notes { white-space: pre-line; overflow-wrap: anywhere; max-height: 9em; overflow: auto }
 .update-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px }
+
+.widget-choice { padding-block: 12px; border-bottom: 1px solid var(--border) }
+.widget-choice small { display: block; margin-top: 2px; line-height: 1.35 }
+.widget-choice button { min-height: 42px; min-width: 72px }

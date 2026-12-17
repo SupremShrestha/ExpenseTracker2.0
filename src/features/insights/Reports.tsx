@@ -11,9 +11,9 @@ const periods = ["Week", "Month", "Year", "Custom"] as const;
 type Period = typeof periods[number];
 type Format = "pdf" | "xlsx";
 
-export default function Reports({ month, today }: { month: string; today: string }) {
+export default function Reports({ month, today, initialWeek }: { month: string; today: string; initialWeek?: boolean }) {
     const { fmtCents, signedAmount } = useAmounts();
-    const [period, setPeriod] = useState<Period>("Month");
+    const [period, setPeriod] = useState<Period>(initialWeek ? "Week" : "Month");
     const [anchor, setAnchor] = useState(today.startsWith(month) ? today : month + "-01");
     const [custom, setCustom] = useState(() => monthRange(month));
     const [busy, setBusy] = useState<Format | null>(null);

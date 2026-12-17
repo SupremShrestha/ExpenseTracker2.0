@@ -1,15 +1,19 @@
+import type { WidgetTotals } from "./widgetSpending";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export const android = Capacitor.getPlatform() === "android";
 export const authRedirect = android ? "app.khata.ledger://auth/callback" : window.location.origin;
 
-export type Snapshot = { date: string; spent: string } & (
-    | { todaySpent: string }
-    | { allowance: string; remaining: string; over: boolean; percent: number }
-);
+export type WidgetKind = "quick" | "budget" | "today" | "week" | "month" | "balance";
+export type Snapshot = {
+    date: string; balance: string;
+    today: WidgetTotals; week: WidgetTotals; month: WidgetTotals;
+    todayCount: number; weekBars: number[];
+    allowance?: string; remaining?: string; over?: boolean; percent?: number;
+};
 export const Khata = registerPlugin<{
     updateBudget(snapshot: Snapshot | Record<string, never>): Promise<void>;
-    pin(options: { kind: "quick" | "budget" }): Promise<{ requested: boolean }>;
+    pin(options: { kind: WidgetKind }): Promise<{ requested: boolean }>;
     exportFile(options: { filename: string; type: string; data: string }): Promise<void>;
 }>("Khata");
 

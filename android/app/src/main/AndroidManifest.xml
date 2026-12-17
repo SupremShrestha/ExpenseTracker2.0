@@ -44,6 +44,34 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/budget_widget" />
         </receiver>
 
+        <receiver android:name=".SummaryWidget$Balance" android:exported="false" android:label="@string/balance_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/balance_widget" />
+        </receiver>
+
+        <receiver android:name=".SummaryWidget$Today" android:exported="false" android:label="@string/today_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget" />
+        </receiver>
+
+        <receiver android:name=".SummaryWidget$Week" android:exported="false" android:label="@string/week_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/week_widget" />
+        </receiver>
+
+        <receiver android:name=".SummaryWidget$Month" android:exported="false" android:label="@string/month_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/month_widget" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
